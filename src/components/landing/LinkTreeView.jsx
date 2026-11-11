@@ -9,7 +9,7 @@ import {
 import { SiInstagram, SiTiktok, SiWhatsapp } from 'react-icons/si';
 import { useModal } from '@/components/ui/ModalProvider';
 import { safeUrl } from '@/lib/appUrls';
-import { siteUrl, isLocalHost } from '@/lib/domains';
+import { siteUrl, isLocalHost, ROOT_DOMAIN } from '@/lib/domains';
 
 const ICONS = {
   camera: FiCamera, calendar: FiCalendar, image: FiImage, ticket: FiTag,
@@ -304,7 +304,7 @@ export function LinkTreeView({ profile, links }) {
       </main>
 
       <footer className="py-6 text-center text-sm text-ink-500">
-        <a href={siteUrl('')} className="hover:text-ink-900 transition-colors">memoribox.id</a>
+        <a href={siteUrl('')} className="hover:text-ink-900 transition-colors">{ROOT_DOMAIN}</a>
       </footer>
     </div>
   );

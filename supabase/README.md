@@ -35,5 +35,5 @@ Pastikan berkas `.env.local` memiliki kredensial proyek Supabase:
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://[YOUR_PROJECT_REF].supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=[YOUR_ANON_KEY]
-NEXT_PUBLIC_ROOT_DOMAIN=memoribox.id
+NEXT_PUBLIC_ROOT_DOMAIN=memoribox.rajistha.my.id
 ```

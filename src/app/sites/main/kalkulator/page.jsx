@@ -1,4 +1,5 @@
 import React from 'react';
+import { siteUrl } from '@/lib/domains';
 import SiteShell from '@/components/landing/SiteShell';
 import PackageCalculator from '@/components/landing/PackageCalculator';
 import { getGallery, getPackages } from '@/lib/publicData';
@@ -10,13 +11,13 @@ export const metadata = {
   description:
     'Hitung kebutuhan dan estimasi harga paket photobooth yang paling cocok untuk acara Anda. Masukkan jumlah tamu, durasi, dan pilih fitur sesuai kebutuhan.',
   alternates: {
-    canonical: 'https://memoribox.id/kalkulator',
+    canonical: siteUrl('', '/kalkulator'),
   },
   openGraph: {
     title: 'Kalkulator Paket Photobooth – MemoriBox.id',
     description:
       'Hitung kebutuhan photobooth dan temukan paket terbaik untuk acara Anda bersama MemoriBox.',
-    url: 'https://memoribox.id/kalkulator',
+    url: siteUrl('', '/kalkulator'),
     images: [
       {
         url: '/og-image.png',

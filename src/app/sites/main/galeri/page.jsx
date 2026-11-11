@@ -1,4 +1,5 @@
 import React from 'react';
+import { siteUrl } from '@/lib/domains';
 import SiteShell from '@/components/landing/SiteShell';
 import GalleryGrid from '@/components/landing/GalleryGrid';
 import { getGallery } from '@/lib/publicData';
@@ -10,12 +11,12 @@ export const metadata = {
   description:
     'Lihat koleksi foto dari berbagai acara yang pernah ditangani MemoriBox: pernikahan, wisuda, ulang tahun, dan acara korporat.',
   alternates: {
-    canonical: 'https://memoribox.id/galeri',
+    canonical: siteUrl('', '/galeri'),
   },
   openGraph: {
     title: 'Galeri Foto Photobooth – MemoriBox.id',
     description: 'Koleksi hasil foto photobooth dari berbagai acara yang pernah ditangani MemoriBox.',
-    url: 'https://memoribox.id/galeri',
+    url: siteUrl('', '/galeri'),
     images: [
       {
         url: '/og-image.png',

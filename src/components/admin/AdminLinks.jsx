@@ -45,7 +45,7 @@ const SOCIALS = [
   { platform: 'whatsapp', label: 'WhatsApp', placeholder: 'https://wa.me/62...' },
   { platform: 'instagram', label: 'Instagram', placeholder: 'https://instagram.com/...' },
   { platform: 'tiktok', label: 'TikTok', placeholder: 'https://tiktok.com/@...' },
-  { platform: 'website', label: 'Website', placeholder: 'https://memoribox.id' },
+  { platform: 'website', label: 'Website', placeholder: siteUrl('') },
 ];
 
 const isHeader = (item) => item.type === 'header';
@@ -266,7 +266,7 @@ export default function AdminLinks() {
           <h2 className="text-xl sm:text-2xl font-bold text-ink-900 font-heading">
             Tautan Bio
           </h2>
-          <p className="mt-1 text-sm text-ink-500 tabular-nums">link.memoribox.id</p>
+          <p className="mt-1 text-sm text-ink-500 tabular-nums">{siteUrl('link').replace('https://', '')}</p>
         </div>
 
         <div className="flex items-center gap-2 overflow-x-auto shrink-0">

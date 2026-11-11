@@ -1,4 +1,5 @@
 import React from 'react';
+import { siteUrl } from '@/lib/domains';
 import LinkTreeView from '@/components/landing/LinkTreeView';
 import { getLinktree } from '@/lib/publicData';
 
@@ -11,12 +12,12 @@ export async function generateMetadata() {
     title: `${profile.name || 'MemoriBox'} – Bio Link`,
     description: profile.bio || 'Temukan semua tautan penting MemoriBox di satu tempat.',
     alternates: {
-      canonical: 'https://link.memoribox.id',
+      canonical: siteUrl('link'),
     },
     openGraph: {
       title: `${profile.name || 'MemoriBox'} – Bio Link`,
       description: profile.bio || 'Temukan semua tautan penting MemoriBox di satu tempat.',
-      url: 'https://link.memoribox.id',
+      url: siteUrl('link'),
       images: [
         {
           url: '/og-image.png',

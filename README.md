@@ -50,13 +50,13 @@ Landing page profesional, admin lengkap, antrean digital, dan album sesi foto da
 
 Satu aplikasi melayani lima ranah. Pemisahan dilakukan di `src/proxy.js` berdasarkan nama host.
 
-| Alamat               | Fungsi                                           |
-| -------------------- | ------------------------------------------------ |
-| `memoribox.id`       | Landing page dan shortlink                       |
-| `app.memoribox.id`   | Seluruh admin (wajib login)                      |
-| `link.memoribox.id`  | Halaman bio-link publik                          |
-| `live.memoribox.id`  | Sesi pelanggan dan input kru sesi                |
-| `queue.memoribox.id` | Antrean tamu, layar TV, kios QR, dan kru antrean |
+| Fungsi                                           | Sementara (alias jalur) | Nanti (`memoribox.id`) |
+| ------------------------------------------------ | ----------------------- | ---------------------- |
+| Landing page dan shortlink                       | `/`                     | `memoribox.id`         |
+| Seluruh admin (wajib login)                      | `/admin`                | `app.memoribox.id`     |
+| Halaman bio-link publik                          | `/bio`                  | `link.memoribox.id`    |
+| Sesi pelanggan dan input kru sesi                | `/live/...`             | `live.memoribox.id`    |
+| Antrean tamu, layar TV, kios QR, dan kru antrean | `/queue/...`            | `queue.memoribox.id`   |
 
 ## Teknologi
 
@@ -88,11 +88,11 @@ supabase/               # skema, migrasi, dan RPC
 
 Variabel lingkungan yang dibutuhkan:
 
-| Variabel                        | Keterangan                        |
-| ------------------------------- | --------------------------------- |
-| `NEXT_PUBLIC_SUPABASE_URL`      | URL proyek Supabase               |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Kunci `anon` Supabase             |
-| `NEXT_PUBLIC_ROOT_DOMAIN`       | Domain induk, mis. `memoribox.id` |
+| Variabel                        | Keterangan                                                              |
+| ------------------------------- | ----------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`      | URL proyek Supabase                                                     |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Kunci `anon` Supabase                                                   |
+| `NEXT_PUBLIC_ROOT_DOMAIN`       | Domain induk; saat ini `memoribox.rajistha.my.id`, nanti `memoribox.id` |
 
 Kunci `service_role` tidak pernah disimpan di klien maupun repository.
 

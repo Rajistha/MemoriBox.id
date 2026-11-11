@@ -2,6 +2,7 @@ import { Plus_Jakarta_Sans, Inter } from 'next/font/google';
 import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import { ModalProvider } from '@/components/ui/ModalProvider';
+import { siteUrl } from '@/lib/domains';
 import './globals.css';
 
 const heading = Plus_Jakarta_Sans({
@@ -21,7 +22,7 @@ const body = Inter({
 // VERCEL_PROJECT_PRODUCTION_URL diisi otomatis oleh Vercel (tanpa protokol).
 const baseUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL
   ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-  : `https://${process.env.NEXT_PUBLIC_ROOT_DOMAIN || 'memoribox.id'}`;
+  : siteUrl('');
 
 export const metadata = {
   metadataBase: new URL(baseUrl),
@@ -43,7 +44,7 @@ export const metadata = {
     'antrian digital',
     'memoribox',
   ],
-  authors: [{ name: 'MemoriBox', url: 'https://memoribox.id' }],
+  authors: [{ name: 'MemoriBox', url: siteUrl('') }],
   creator: 'MemoriBox',
   publisher: 'MemoriBox',
   icons: {
@@ -54,7 +55,7 @@ export const metadata = {
   openGraph: {
     type: 'website',
     locale: 'id_ID',
-    url: 'https://memoribox.id',
+    url: siteUrl(''),
     siteName: 'MemoriBox.id',
     title: 'MemoriBox.id – Photobooth & Smart Queue',
     description:

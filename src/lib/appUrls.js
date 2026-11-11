@@ -1,5 +1,5 @@
 // Helper URL & formatting yang dipakai seluruh ranah Memoribox.
-import { siteUrl, isLocalHost } from './domains';
+import { siteUrl, isLocalHost, ROOT_DOMAIN } from './domains';
 
 export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
@@ -24,7 +24,7 @@ export const todayString = () => new Date().toLocaleDateString('en-CA');
 
 export const getAdminUrl = () => {
   if (typeof window === 'undefined') return '/admin';
-  return window.location.hostname.includes('memoribox.id') ? siteUrl('app') : '/admin';
+  return window.location.hostname.endsWith(ROOT_DOMAIN) ? siteUrl('app') : '/admin';
 };
 
 export const getBioUrl = () =>

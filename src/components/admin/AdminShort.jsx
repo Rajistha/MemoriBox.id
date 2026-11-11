@@ -21,6 +21,7 @@ import { useModal } from '@/components/ui/ModalProvider';
 import ErrorState from '@/components/ui/ErrorState';
 import { supabase } from '@/lib/supabase';
 import { formatNumberWithDots } from '@/lib/utils';
+import { siteUrl, ROOT_DOMAIN } from '@/lib/domains';
 
 
 export default function AdminShort() {
@@ -80,7 +81,7 @@ export default function AdminShort() {
   const handleDelete = async (item) => {
     const ok = await confirm({
       title: `Hapus shortlink /${item.slug}?`,
-      message: `Pengunjung yang membuka memoribox.id/${item.slug} tidak akan dialihkan lagi ke ${item.destination}.`,
+      message: `Pengunjung yang membuka ${ROOT_DOMAIN}/${item.slug} tidak akan dialihkan lagi ke ${item.destination}.`,
       confirmText: 'Hapus Tautan',
       tone: 'danger',
     });
@@ -109,7 +110,7 @@ export default function AdminShort() {
   };
 
   const handleCopy = (slug) => {
-    const url = `https://memoribox.id/${slug}`;
+    const url = siteUrl('', `/${slug}`);
     if (typeof navigator !== 'undefined') {
       navigator.clipboard.writeText(url);
       setCopiedSlug(slug);
@@ -204,7 +205,7 @@ export default function AdminShort() {
                         <span>{item.slug}</span>
                       </div>
                       <p className="text-xs text-ink-500 mt-0.5 truncate max-w-xs">
-                        memoribox.id/{item.slug}
+                        {ROOT_DOMAIN}/{item.slug}
                       </p>
                     </td>
 

@@ -1,4 +1,5 @@
 import React from 'react';
+import { siteUrl } from '@/lib/domains';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { FiArrowLeft, FiArrowRight, FiCheck } from 'react-icons/fi';
@@ -25,12 +26,12 @@ export async function generateMetadata({ params }) {
     title,
     description,
     alternates: {
-      canonical: `https://memoribox.id/paket/${id}`,
+      canonical: siteUrl('', `/paket/${id}`),
     },
     openGraph: {
       title: `${title} | MemoriBox.id`,
       description,
-      url: `https://memoribox.id/paket/${id}`,
+      url: siteUrl('', `/paket/${id}`),
       images: [
         {
           url: '/og-image.png',

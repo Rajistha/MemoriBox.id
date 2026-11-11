@@ -1,4 +1,5 @@
 import React from 'react';
+import { siteUrl } from '@/lib/domains';
 import SiteShell from '@/components/landing/SiteShell';
 import AvailabilityBoard from '@/components/landing/AvailabilityBoard';
 import { getBookedEvents, getGallery } from '@/lib/publicData';
@@ -10,12 +11,12 @@ export const metadata = {
   description:
     'Cek tanggal yang masih tersedia untuk sewa photobooth MemoriBox di Jabodetabek dan Bali. Pesan sebelum tanggal favorit Anda terisi.',
   alternates: {
-    canonical: 'https://memoribox.id/jadwal',
+    canonical: siteUrl('', '/jadwal'),
   },
   openGraph: {
     title: 'Cek Ketersediaan Tanggal – MemoriBox.id',
     description: 'Cek tanggal yang masih tersedia untuk sewa photobooth di Jabodetabek dan Bali.',
-    url: 'https://memoribox.id/jadwal',
+    url: siteUrl('', '/jadwal'),
     images: [
       {
         url: '/og-image.png',

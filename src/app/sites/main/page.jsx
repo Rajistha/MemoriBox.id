@@ -1,4 +1,5 @@
 import React from 'react';
+import { siteUrl } from '@/lib/domains';
 import SiteShell from '@/components/landing/SiteShell';
 import Hero from '@/components/landing/Hero';
 import Services from '@/components/landing/Services';
@@ -21,13 +22,13 @@ export const metadata = {
   description:
     'Sewa photobooth & photobox untuk pernikahan, wisuda, dan acara korporat. Cetak foto instan di lokasi, foto digital via QR, dan antrean digital cerdas. Pesan sekarang!',
   alternates: {
-    canonical: 'https://memoribox.id',
+    canonical: siteUrl(''),
   },
   openGraph: {
     title: 'MemoriBox.id – Sewa Photobooth & Smart Queue',
     description:
       'Photobooth profesional untuk pernikahan, wisuda, dan acara korporat. Cetak instan, QR digital, antrian cerdas.',
-    url: 'https://memoribox.id',
+    url: siteUrl(''),
     images: [
       {
         url: '/og-image.png',
