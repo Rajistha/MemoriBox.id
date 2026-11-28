@@ -1,13 +1,13 @@
 'use client';
 
 import React, { useState } from 'react';
-import { PageHeader, Section, Field, FormActions, FormError } from '@/components/admin/PhotoboxUi';
+import { Field, ModalForm, FormGroup } from '@/components/admin/PhotoboxUi';
 import { formatNumberWithDots } from '@/lib/utils';
 
 const num = (v) => parseInt(String(v ?? '').replace(/\D/g, ''), 10) || 0;
 
 /**
- * Halaman pengaturan skema harga & bagi hasil acara (dibuka dari ikon pengaturan).
+ * Form (isi modal) pengaturan skema harga & bagi hasil acara (dibuka dari ikon pengaturan).
  * Mode Voucher: bagi hasil = jumlah sesi voucher x bagi hasil per voucher.
  * Mode Persentase: bagi hasil = persentase dari pemasukan sesi.
  * onClose(true) dipanggil setelah berhasil menyimpan, onClose(false) saat dibatalkan.
@@ -56,11 +56,8 @@ export default function PricingConfigForm({ event, onSave, onClose }) {
   };
 
   return (
-    <form onSubmit={submit} className="space-y-4 max-w-2xl">
-      <PageHeader title="Harga & bagi hasil" subtitle={event.name} onBack={() => onClose(false)} sticky actions={<FormActions onCancel={() => onClose(false)} busy={busy} saveLabel="Simpan" />} />
-      <FormError error={error} />
-
-      <Section title="Skema" description="Pilih cara menghitung pemasukan dan bagi hasil.">
+    <ModalForm title="Harga & bagi hasil" subtitle={event.name} onSubmit={submit} onCancel={() => onClose(false)} busy={busy} saveLabel="Simpan" error={error}>
+      <FormGroup title="Skema" description="Pilih cara menghitung pemasukan dan bagi hasil.">
         <div className="flex p-1 bg-bg border border-line rounded-lg" role="tablist" aria-label="Mode skema">
           {[
             ['voucher', 'Mode Voucher'],
@@ -78,9 +75,9 @@ export default function PricingConfigForm({ event, onSave, onClose }) {
             </button>
           ))}
         </div>
-      </Section>
+      </FormGroup>
 
-      <Section title="Harga & bagi hasil" description={mode === 'voucher' ? 'Bagi hasil = jumlah sesi voucher × bagi hasil per voucher.' : 'Bagi hasil = persentase dari total pemasukan sesi.'}>
+      <FormGroup title="Harga & bagi hasil" description={mode === 'voucher' ? 'Bagi hasil = jumlah sesi voucher × bagi hasil per voucher.' : 'Bagi hasil = persentase dari total pemasukan sesi.'}>
         {mode === 'voucher' ? (
           <div className="grid sm:grid-cols-2 gap-4">
             <Field label="Harga voucher (Rp)" {...money('voucher_price')} />
@@ -95,7 +92,7 @@ export default function PricingConfigForm({ event, onSave, onClose }) {
             <Field label="Bagi hasil (% dari pemasukan)" inputMode="decimal" value={f.share_percent} onChange={(e) => setF({ ...f, share_percent: e.target.value })} placeholder="0" />
           </div>
         )}
-      </Section>
-    </form>
+      </FormGroup>
+    </ModalForm>
   );
 }

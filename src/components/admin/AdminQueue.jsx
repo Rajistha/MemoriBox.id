@@ -46,8 +46,7 @@ const TABS = [
 ];
 
 export default function AdminQueue() {
-  const { confirm } = useModal();
-  const [formView, setFormView] = useState(null); // null | 'pricing'
+  const { confirm, open } = useModal();
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -177,8 +176,10 @@ export default function AdminQueue() {
     toast.success('Pengaturan tersimpan');
   };
 
+  // Form pengaturan harga kecil, jadi tampil sebagai modal (bottom sheet di layar sempit).
   const handleOpenConfig = () => {
-    if (selectedEvent) setFormView('pricing');
+    if (!selectedEvent) return;
+    open((close) => <PricingConfigForm event={selectedEvent} onClose={() => close()} onSave={savePricingConfig} />, { size: 'md' });
   };
 
   // Acara TIDAK dibuat di sini: satu-satunya pintu masuk adalah menu Jadwal (Kunci Tanggal), lalu otomatis muncul di Kas, Antrean, dan Sesi.
@@ -201,13 +202,6 @@ export default function AdminQueue() {
       },
     ];
   }, [events, searchQuery, today]);
-
-  // =========================================================================
-  // FORM (halaman penuh): pengaturan harga & bagi hasil
-  // =========================================================================
-  if (formView === 'pricing' && selectedEvent) {
-    return <PricingConfigForm event={selectedEvent} onClose={() => setFormView(null)} onSave={savePricingConfig} />;
-  }
 
   // =========================================================================
   // VIEW 1: DAFTAR ACARA (dikelompokkan Akan datang / Sudah lewat)

@@ -43,8 +43,7 @@ import ErrorState from '@/components/ui/ErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
 
 export default function AdminSesi() {
-  const { confirm } = useModal();
-  const [formView, setFormView] = useState(null); // null | 'pricing'
+  const { confirm, open } = useModal();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -208,21 +207,16 @@ export default function AdminSesi() {
     toast.success('Pengaturan tersimpan');
   };
 
+  // Form pengaturan harga kecil, jadi tampil sebagai modal (bottom sheet di layar sempit).
   const handleOpenConfig = () => {
-    if (selectedEvent) setFormView('pricing');
+    if (!selectedEvent) return;
+    open((close) => <PricingConfigForm event={selectedEvent} onClose={() => close()} onSave={savePricingConfig} />, { size: 'md' });
   };
 
   // Acara TIDAK dibuat di sini: satu-satunya pintu masuk adalah menu Jadwal (Kunci Tanggal), lalu otomatis muncul di Kas, Antrean, dan Sesi.
   const filteredEvents = events.filter((ev) =>
     ev.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
-
-  // =========================================================================
-  // FORM (halaman penuh): pengaturan harga & bagi hasil
-  // =========================================================================
-  if (formView === 'pricing' && selectedEvent) {
-    return <PricingConfigForm event={selectedEvent} onClose={() => setFormView(null)} onSave={savePricingConfig} />;
-  }
 
   // =========================================================================
   // VIEW 1: EVENT LIST (Daftar Acara Sesi)
