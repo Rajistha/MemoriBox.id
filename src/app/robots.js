@@ -21,6 +21,10 @@ export default async function robots() {
     };
   }
 
+  // Crawler AI/asisten pencari diizinkan secara eksplisit di domain utama (jalur privat tetap tertutup) agar situs bisa dikenali.
+  const privatePaths = ['/admin', '/spanel', '/queue', '/antrian', '/live', '/live-sesi', '/crew', '/crew-sesi', '/api/'];
+  const aiBots = ['GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-SearchBot', 'Claude-User', 'PerplexityBot', 'Google-Extended', 'Applebot-Extended', 'CCBot'];
+
   return {
     rules: [
       {
@@ -28,6 +32,7 @@ export default async function robots() {
         allow: '/',
         disallow: ['/admin', '/spanel', '/queue', '/antrian', '/live', '/live-sesi', '/crew', '/crew-sesi', '/api/'],
       },
+      { userAgent: aiBots, allow: ['/', '/llms.txt'], disallow: privatePaths },
     ],
     sitemap: `${siteUrl('')}/sitemap.xml`,
     host: siteUrl(''),

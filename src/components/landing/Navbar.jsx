@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useSyncExternalStore } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useSyncExternalStore } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -19,6 +19,20 @@ const getServerHash = () => '';
 // Tautan memakai jalur absolut ("/#...") agar berfungsi juga dari halaman paket dan jadwal.
 export function Navbar({ packages = [], showGallery = true }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [menuClosing, setMenuClosing] = useState(false);
+  const closeTimer = useRef(null);
+
+  // Menutup laci menu dengan animasi keluar (tetap terpasang 220 ms) lalu benar-benar dilepas.
+  const closeMenu = useCallback(() => {
+    setMenuClosing(true);
+    clearTimeout(closeTimer.current);
+    closeTimer.current = setTimeout(() => {
+      setMenuOpen(false);
+      setMenuClosing(false);
+    }, 220);
+  }, []);
+
+  useEffect(() => () => clearTimeout(closeTimer.current), []);
   const [pkgOpen, setPkgOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const pkgRef = useRef(null);
@@ -52,7 +66,7 @@ export function Navbar({ packages = [], showGallery = true }) {
     const onKey = (e) => {
       if (e.key === 'Escape') {
         setPkgOpen(false);
-        setMenuOpen(false);
+        if (menuOpen) closeMenu();
       }
     };
     const onDown = (e) => {
@@ -64,7 +78,7 @@ export function Navbar({ packages = [], showGallery = true }) {
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('mousedown', onDown);
     };
-  }, [pkgOpen, menuOpen]);
+  }, [pkgOpen, menuOpen, closeMenu]);
 
   // Menu aktif: halaman sendiri (Cek Jadwal, Paket) atau jangkar di beranda (Beranda tanpa hash).
   const isActive = (l) => {
@@ -76,7 +90,7 @@ export function Navbar({ packages = [], showGallery = true }) {
   };
 
   const handleContact = () => {
-    setMenuOpen(false);
+    closeMenu();
     openWhatsApp(<WhatsAppModal defaultMessage="Halo Memoribox, saya ingin berkonsultasi tentang photobooth untuk acara saya." />);
   };
 
@@ -147,7 +161,7 @@ export function Navbar({ packages = [], showGallery = true }) {
           </button>
           <button
             type="button"
-            onClick={() => setMenuOpen(true)}
+            onClick={() => { setMenuClosing(false); setMenuOpen(true); }}
             className="lg:hidden size-11 -mr-2 flex items-center justify-center rounded-sm text-ink-900 hover:bg-yellow-50"
             aria-label="Buka menu"
             aria-expanded={menuOpen}
@@ -159,13 +173,13 @@ export function Navbar({ packages = [], showGallery = true }) {
 
       {menuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
-          <div className="absolute inset-0 bg-ink-900/40" onClick={() => setMenuOpen(false)} />
-          <div className="absolute top-0 right-0 bottom-0 w-72 max-w-[85vw] bg-white border-l border-line flex flex-col p-5">
+          <div className={`absolute inset-0 bg-ink-900/40 ${menuClosing ? 'anim-fade-out' : 'anim-fade-in'}`} onClick={closeMenu} />
+          <div className={`absolute top-0 right-0 bottom-0 w-72 max-w-[85vw] bg-white border-l border-line flex flex-col p-5 ${menuClosing ? 'anim-drawer-out' : 'anim-drawer-in'}`}>
             <div className="flex items-center justify-between pb-4 border-b border-line">
               <span className="font-heading font-bold text-ink-900">Menu</span>
               <button
                 type="button"
-                onClick={() => setMenuOpen(false)}
+                onClick={closeMenu}
                 className="size-11 -mr-2 flex items-center justify-center rounded-sm text-ink-700 hover:bg-yellow-50"
                 aria-label="Tutup menu"
               >
@@ -173,15 +187,15 @@ export function Navbar({ packages = [], showGallery = true }) {
               </button>
             </div>
             <nav className="flex flex-col py-3 flex-1 overflow-y-auto" aria-label="Navigasi seluler">
-              {links.map((l) =>
+              {links.map((l, idx) =>
                 l.children ? (
-                  <div key={l.label} className="border-b border-line/60 py-1">
+                  <div key={l.label} style={{ animationDelay: `${120 + idx * 55}ms` }} className="anim-item-in border-b border-line/60 py-1">
                     <p className="px-2 min-h-11 flex items-center text-xs font-bold uppercase tracking-wider text-ink-500">{l.label}</p>
                     {l.children.map((c) => (
                       <Link
                         key={c.href}
                         href={c.href}
-                        onClick={() => setMenuOpen(false)}
+                        onClick={closeMenu}
                         className="pl-5 pr-2 min-h-11 flex items-center text-base font-semibold text-ink-900"
                       >
                         {c.label}
@@ -192,15 +206,16 @@ export function Navbar({ packages = [], showGallery = true }) {
                   <Link
                     key={l.href}
                     href={l.href}
-                    onClick={() => setMenuOpen(false)}
-                    className={`px-2 min-h-12 flex items-center text-base font-semibold text-ink-900 border-b border-line/60 ${isActive(l) ? 'bg-yellow-50 border-l-4 border-l-yellow-500' : ''}`}
+                    onClick={closeMenu}
+                    style={{ animationDelay: `${120 + idx * 55}ms` }}
+                    className={`anim-item-in px-2 min-h-12 flex items-center text-base font-semibold text-ink-900 border-b border-line/60 ${isActive(l) ? 'bg-yellow-50 border-l-4 border-l-yellow-500' : ''}`}
                   >
                     {l.label}
                   </Link>
                 )
               )}
             </nav>
-            <button type="button" onClick={handleContact} className={`${ctaCls} h-12 w-full`}>
+            <button type="button" onClick={handleContact} style={{ animationDelay: `${120 + links.length * 55}ms` }} className={`anim-item-in ${ctaCls} h-12 w-full`}>
               Hubungi Kami
             </button>
           </div>
