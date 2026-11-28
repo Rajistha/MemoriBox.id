@@ -306,7 +306,8 @@ export function AdminInvoice() {
   const [filterType, setFilterType] = useState('all');
   const [isBankEditing, setIsBankEditing] = useState(false);
 
-  const [form, setForm] = useState(() => emptyForm('quotation', []));
+  const [initialForm] = useState(() => emptyForm('quotation', []));
+  const [form, setForm] = useState(initialForm);
   const [profile, setProfile] = useState(null);
   const baselineRef = useRef('');
   const historyRef = useRef([]);
@@ -335,8 +336,8 @@ export function AdminInvoice() {
 
   // Baseline awal setelah nomor dokumen siap
   useEffect(() => {
-    if (!baselineRef.current) baselineRef.current = snapshot(formToDoc(emptyForm('quotation', [])));
-  }, [snapshot]);
+    if (!baselineRef.current) baselineRef.current = snapshot(formToDoc(initialForm));
+  }, [snapshot, initialForm]);
 
   // Ukuran kontainer & tinggi lembar untuk auto-fit
   const hasPreview = viewMode === 'split' || viewMode === 'preview';
@@ -395,7 +396,9 @@ export function AdminInvoice() {
             bankInfo: { ...DEFAULT_BANK_INFO, ...p.bank },
             tncList: p.terms.length ? p.terms : prev.tncList,
           };
-          baselineRef.current = '';
+          // Pengisian otomatis dari profil bukan ketikan pengguna: bila formulir belum disentuh, jadikan hasilnya baseline baru
+          // agar peringatan "belum disimpan" tidak muncul untuk dokumen yang masih kosong.
+          if (baselineRef.current === snapshot(formToDoc(prev))) baselineRef.current = snapshot(formToDoc(next));
           return next;
         });
       } catch {
@@ -405,7 +408,7 @@ export function AdminInvoice() {
     return () => {
       ignore = true;
     };
-  }, []);
+  }, [snapshot]);
 
   // Daftar paket dari pricelist admin
   useEffect(() => {

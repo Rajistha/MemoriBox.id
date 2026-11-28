@@ -57,8 +57,9 @@ export default function LiveSessionPage({ params }) {
   const token = slug;
 
   const [event, setEvent] = useState(null);
-  const [status, setStatus] = useState('loading'); // 'loading' | 'ready' | 'notfound' | 'error'
+  const [status, setStatus] = useState('loading'); // 'loading' | 'ready' | 'notfound' | 'disabled' | 'error'
   const [updatedAt, setUpdatedAt] = useState(null);
+  const [over, setOver] = useState(false); // acara sudah lewat > 2 hari: isinya tidak berubah lagi, polling dihentikan
 
   // Acara dibaca lewat RPC get_live_event (hanya data yang boleh dilihat pelanggan, tanpa harga & print).
   // Galat jaringan dilempar (tampilan terakhir dipertahankan); data kosong berarti token tidak valid.
@@ -71,7 +72,14 @@ export default function LiveSessionPage({ params }) {
         setStatus('notfound');
         return;
       }
+      // Admin mematikan live album acara ini: tidak ada data, polling berhenti.
+      if (data.disabled) {
+        setEvent(null);
+        setStatus('disabled');
+        return;
+      }
       setEvent(data);
+      setOver(Boolean(data.date) && new Date(`${data.date}T00:00:00`).getTime() < Date.now() - 2 * 86400000);
       setStatus('ready');
       setUpdatedAt(new Date());
     } catch {
@@ -87,7 +95,8 @@ export default function LiveSessionPage({ params }) {
   }, [load]);
 
   // Polling berhenti saat tab tersembunyi dan kembali segar begitu tab dibuka lagi.
-  usePolling(load, REFRESH_MS, status !== 'notfound');
+  // Polling berhenti bila tautan tidak ada / dimatikan, dan setelah acara lewat lebih dari 2 hari (isinya tidak berubah lagi).
+  usePolling(load, REFRESH_MS, status !== 'notfound' && status !== 'disabled' && !over);
 
   const sessions = event?.sessions || [];
   const voucherCount = sessions.filter((s) => !s.no_voucher).length;
@@ -159,6 +168,19 @@ export default function LiveSessionPage({ params }) {
           <div className="flex flex-col items-center justify-center py-24 gap-3">
             <div className="w-8 h-8 border-3 border-yellow-400 border-t-transparent rounded-full animate-spin" />
             <p className="text-xs text-slate-500 font-medium">Memuat data sesi foto...</p>
+          </div>
+        )}
+
+        {/* Dimatikan admin */}
+        {status === 'disabled' && (
+          <div className="min-h-[70vh] flex flex-col items-center justify-center text-center p-6">
+            <div className="w-14 h-14 rounded-2xl bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center mb-4">
+              <FiWifiOff size={24} />
+            </div>
+            <h2 className="text-xl font-heading font-extrabold text-slate-900">Live Album Dinonaktifkan</h2>
+            <p className="text-xs text-slate-500 max-w-sm mt-1.5 leading-relaxed">
+              Halaman live untuk acara ini sedang dimatikan oleh operator Memoribox. Hubungi kru bila Anda ingin mengaktifkannya kembali.
+            </p>
           </div>
         )}
 

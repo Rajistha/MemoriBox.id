@@ -147,6 +147,19 @@ export default function AdminQueue() {
     if (ok) updateToken({ queue_crew_token: null }, 'Link kru dinonaktifkan');
   };
 
+  // Live Album Publik: mematikan = mengosongkan share_token (halaman live berhenti memuat data); menyalakan = token baru.
+  const enableLiveAlbum = () => updateToken({ share_token: newToken() }, 'Live album diaktifkan');
+
+  const disableLiveAlbum = async () => {
+    const ok = await confirm({
+      title: 'Nonaktifkan live album?',
+      message: 'Halaman live untuk mitra dan pelanggan langsung berhenti menampilkan data sesi sampai diaktifkan kembali.',
+      confirmText: 'Nonaktifkan',
+      tone: 'danger',
+    });
+    if (ok) updateToken({ share_token: null }, 'Live album dinonaktifkan');
+  };
+
   const regenerateGuestLink = async () => {
     const ok = await confirm({
       title: 'Buat ulang link antrean tamu?',
@@ -286,7 +299,7 @@ export default function AdminQueue() {
   const guestUrl = queueGuestUrl(selectedEvent);
   // queueCrewUrl akan jatuh ke token lain bila token kru kosong, jadi tautan hanya dibuat saat token kru ada.
   const crewUrlLink = selectedEvent.queue_crew_token ? queueCrewUrl(selectedEvent) : '';
-  const liveCustomerUrl = liveUrl(selectedEvent);
+  const liveCustomerUrl = selectedEvent.share_token ? liveUrl(selectedEvent) : '';
 
   const quickLinks = [
     { key: 'tv', label: 'Layar TV', icon: <FiTv size={14} />, url: tvUrl },
@@ -389,7 +402,9 @@ export default function AdminQueue() {
                 hint: 'Untuk mitra/pelanggan memantau sesi.',
                 url: liveCustomerUrl,
                 wa: 'Pantau sesi foto live:',
-                actions: [],
+                actions: [{ key: 'off', label: 'Nonaktifkan', icon: FiSlash, onClick: disableLiveAlbum, danger: true }],
+                emptyAction: { label: 'Aktifkan Live Album', onClick: enableLiveAlbum },
+                emptyText: 'Live album sedang nonaktif.',
               },
             ].map((row) => (
               <div key={row.key} className="p-4 bg-bg border border-line rounded-xl space-y-2">
@@ -412,7 +427,7 @@ export default function AdminQueue() {
                 ) : (
                   row.emptyAction && (
                     <div className="pt-1">
-                      <p className="text-xs font-semibold text-amber-800 mb-2">Link kru sedang nonaktif.</p>
+                      <p className="text-xs font-semibold text-amber-800 mb-2">{row.emptyText || 'Link kru sedang nonaktif.'}</p>
                       <Btn variant="primary" icon={FiPlus} onClick={row.emptyAction.onClick}>{row.emptyAction.label}</Btn>
                     </div>
                   )

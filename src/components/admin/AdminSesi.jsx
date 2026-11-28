@@ -13,6 +13,7 @@ import {
   FiSearch,
   FiDollarSign,
   FiUserCheck,
+  FiSlash,
   FiFolder,
   FiPercent,
   FiSettings,
@@ -37,7 +38,7 @@ import {
   isPercentMode,
   sessionPrice,
 } from '@/lib/photoSession';
-import { liveUrl, crewUrl } from '@/lib/appUrls';
+import { liveUrl, crewUrl, newToken } from '@/lib/appUrls';
 import { PageHeader, Btn, Field, IconButton, EmptyBlock } from '@/components/admin/PhotoboxUi';
 import ErrorState from '@/components/ui/ErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -208,6 +209,31 @@ export default function AdminSesi() {
   };
 
   // Form pengaturan harga kecil, jadi tampil sebagai modal (bottom sheet di layar sempit).
+  // Saklar Live Album: mematikan = mengosongkan share_token (halaman live berhenti memuat data); menyalakan = token baru.
+  const setLiveToken = async (value, okMessage) => {
+    const id = selectedEvent.id;
+    const { error } = await supabase.from('financial_events').update({ share_token: value }).eq('id', id);
+    if (error) {
+      toast.error('Gagal memperbarui live album: ' + (error.message || 'Error'));
+      return;
+    }
+    setSelectedEvent((prev) => (prev ? { ...prev, share_token: value } : prev));
+    setEvents((prev) => prev.map((e) => (e.id === id ? { ...e, share_token: value } : e)));
+    toast.success(okMessage);
+  };
+
+  const enableLive = () => setLiveToken(newToken(), 'Live album diaktifkan');
+
+  const disableLive = async () => {
+    const ok = await confirm({
+      title: 'Nonaktifkan live album?',
+      message: 'Halaman live untuk mitra dan pelanggan langsung berhenti menampilkan data sesi sampai diaktifkan kembali.',
+      confirmText: 'Nonaktifkan',
+      tone: 'danger',
+    });
+    if (ok) setLiveToken(null, 'Live album dinonaktifkan');
+  };
+
   const handleOpenConfig = () => {
     if (!selectedEvent) return;
     open((close) => <PricingConfigForm event={selectedEvent} onClose={() => close()} onSave={savePricingConfig} />, { size: 'md' });
@@ -289,7 +315,8 @@ export default function AdminSesi() {
   // =========================================================================
   // VIEW 2: EVENT WORKSPACE (Masuk ke Acara - SnapHub Style)
   // =========================================================================
-  const liveCustomerUrl = liveUrl(selectedEvent);
+  const liveOn = Boolean(selectedEvent.share_token);
+  const liveCustomerUrl = liveOn ? liveUrl(selectedEvent) : '';
   const crewInputUrl = crewUrl(selectedEvent);
 
   const isPercent = isPercentMode(selectedEvent);
@@ -310,12 +337,12 @@ export default function AdminSesi() {
     <div className="space-y-4 pb-24 lg:pb-0">
       <PageHeader
         title={selectedEvent.name}
-        subtitle={`${formatDate(selectedEvent.date)} • Token: ${selectedEvent.share_token}`}
+        subtitle={`${formatDate(selectedEvent.date)}${liveOn ? ` • Token: ${selectedEvent.share_token}` : ' • Live album nonaktif'}`}
         onBack={() => setSelectedEvent(null)}
         actions={
           <>
             <IconButton icon={FiSettings} label="Pengaturan harga dan bagi hasil" onClick={handleOpenConfig} />
-            <Btn variant="primary" icon={FiCamera} onClick={() => openExternal(liveCustomerUrl)} className="shrink-0">Live Customer</Btn>
+            <Btn variant="primary" icon={FiCamera} onClick={() => openExternal(liveCustomerUrl)} disabled={!liveOn} className="shrink-0">Live Customer</Btn>
             <Btn variant="secondary" icon={FiUserCheck} onClick={() => openExternal(crewInputUrl)} className="shrink-0">Kru Input</Btn>
           </>
         }
@@ -658,13 +685,21 @@ export default function AdminSesi() {
 
             <div className="p-4 bg-bg border border-line rounded-xl space-y-2">
               <span className="text-xs font-semibold text-ink-500">Tautan Live Album Tamu</span>
-              <p className="tabular-nums text-xs text-ink-700 truncate">
-                {liveCustomerUrl}
-              </p>
-              <div className="flex items-center gap-2 pt-2">
-                <Btn variant="secondary" icon={FiCopy} onClick={() => handleCopy(liveCustomerUrl, 'live_album')} className="shrink-0">Salin Link Tamu</Btn>
-                <Btn variant="primary" icon={FiExternalLink} onClick={() => openExternal(liveCustomerUrl)} className="shrink-0">Buka Live Tamu</Btn>
-              </div>
+              {liveOn ? (
+                <>
+                  <p className="tabular-nums text-xs text-ink-700 truncate">{liveCustomerUrl}</p>
+                  <div className="flex items-center gap-2 pt-2 overflow-x-auto">
+                    <Btn variant="secondary" icon={FiCopy} onClick={() => handleCopy(liveCustomerUrl, 'live_album')} className="shrink-0">Salin Link Tamu</Btn>
+                    <Btn variant="primary" icon={FiExternalLink} onClick={() => openExternal(liveCustomerUrl)} className="shrink-0">Buka Live Tamu</Btn>
+                    <Btn variant="secondary" icon={FiSlash} onClick={disableLive} className="shrink-0 text-red-700!">Nonaktifkan</Btn>
+                  </div>
+                </>
+              ) : (
+                <div className="pt-1">
+                  <p className="text-xs font-semibold text-amber-800 mb-2">Live album sedang nonaktif. Tamu yang membuka tautannya melihat pesan bahwa live dimatikan.</p>
+                  <Btn variant="primary" icon={FiCamera} onClick={enableLive}>Aktifkan Live Album</Btn>
+                </div>
+              )}
             </div>
 
             {selectedEvent.drive_url && (

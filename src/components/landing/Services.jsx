@@ -7,7 +7,7 @@ export function Services({ services = [] }) {
   if (services.length === 0) return null;
 
   return (
-    <section id="layanan" className="py-14 md:py-20 bg-white cv-auto">
+    <section id="layanan" className="py-14 md:py-20 bg-white">
       <div className="max-w-6xl mx-auto px-4 sm:px-6">
         <SectionHeader eyebrow="Layanan" title="Satu tim untuk semua kebutuhan photobooth acara Anda." className="mb-10" />
 

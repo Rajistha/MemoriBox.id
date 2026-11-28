@@ -7,7 +7,7 @@ export function FaqSection({ faqs = [] }) {
   if (faqs.length === 0) return null;
 
   return (
-    <section id="faq" className="py-14 md:py-20 bg-white cv-auto">
+    <section id="faq" className="py-14 md:py-20 bg-white">
       <div className="max-w-3xl mx-auto px-4 sm:px-6">
         <SectionHeader eyebrow="FAQ" title="Pertanyaan yang sering diajukan." className="mb-10" />
         <Reveal className="space-y-3">

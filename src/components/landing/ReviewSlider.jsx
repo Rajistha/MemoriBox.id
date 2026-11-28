@@ -16,7 +16,7 @@ export function ReviewSlider({ reviews = [] }) {
   const duration = Math.max(40, half.length * 9);
 
   return (
-    <section id="ulasan" className="py-14 md:py-20 bg-gray-50 border-y border-line cv-auto">
+    <section id="ulasan" className="py-14 md:py-20 bg-gray-50 border-y border-line">
       <div className="max-w-6xl mx-auto px-4 sm:px-6">
         <SectionHeader eyebrow="Ulasan" title="Kata klien yang sudah menggunakan layanan kami." />
       </div>

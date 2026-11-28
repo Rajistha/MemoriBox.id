@@ -23,6 +23,7 @@ import {
 } from 'react-icons/fi';
 import { format, parseISO } from 'date-fns';
 import ErrorState from '@/components/ui/ErrorState';
+import { useModal } from '@/components/ui/ModalProvider';
 import { PageHeader, Section, Field, DateInput, FormActions } from '@/components/admin/PhotoboxUi';
 import { unwrap, fetchAllRows } from '@/lib/db';
 import { formatRupiah, formatNumberWithDots } from '@/lib/utils';
@@ -61,7 +62,7 @@ export default function AdminFinance({ activeSubTab = 'events', onSubTabChange }
   const [selectedEventId, setSelectedEventId] = useState(null);
   const [isEditingIncome, setIsEditingIncome] = useState(false);
   const [incomeDraft, setIncomeDraft] = useState('');
-  const [deleteModal, setDeleteModal] = useState({ isOpen: false, type: '', id: null, title: '', message: '' });
+  const { confirm } = useModal();
   const [masterPage, setMasterPage] = useState(1);
 
   // Target State
@@ -256,6 +257,14 @@ export default function AdminFinance({ activeSubTab = 'events', onSubTabChange }
   };
 
   const handleDeleteCustomTarget = async (id) => {
+    const target = customTargets.find((t) => t.id === id);
+    const ok = await confirm({
+      title: 'Hapus target ini?',
+      message: `Target "${target?.name || 'tanpa nama'}" akan dihapus permanen.`,
+      confirmText: 'Ya, Hapus',
+      tone: 'danger',
+    });
+    if (!ok) return;
     try {
       const updated = customTargets.filter((t) => t.id !== id);
       unwrap(
@@ -297,6 +306,14 @@ export default function AdminFinance({ activeSubTab = 'events', onSubTabChange }
   };
 
   const handleDeleteOperationalExpense = async (id) => {
+    const item = operationalExpenses.find((o) => o.id === id);
+    const ok = await confirm({
+      title: 'Hapus pengeluaran operasional?',
+      message: `"${item?.description || 'Pengeluaran ini'}"${item?.amount ? ` (${formatIDR(item.amount)})` : ''} akan dihapus permanen.`,
+      confirmText: 'Ya, Hapus',
+      tone: 'danger',
+    });
+    if (!ok) return;
     try {
       const updatedList = operationalExpenses.filter((item) => item.id !== id);
       unwrap(
@@ -358,6 +375,14 @@ export default function AdminFinance({ activeSubTab = 'events', onSubTabChange }
   };
 
   const handleDeleteTransaction = async (id) => {
+    const trx = transactions.find((t) => t.id === id);
+    const ok = await confirm({
+      title: 'Hapus pengeluaran ini?',
+      message: `"${trx?.description || 'Pengeluaran ini'}"${trx?.amount ? ` (${formatIDR(trx.amount)})` : ''} akan dihapus permanen dari event.`,
+      confirmText: 'Ya, Hapus',
+      tone: 'danger',
+    });
+    if (!ok) return;
     try {
       unwrap(await supabase.from('transactions').delete().eq('id', id));
       setTransactions((prev) => prev.filter((t) => t.id !== id));
@@ -368,6 +393,15 @@ export default function AdminFinance({ activeSubTab = 'events', onSubTabChange }
   };
 
   const handleDeleteEvent = async (id) => {
+    const ev = events.find((e) => e.id === id);
+    const trxCount = transactions.filter((t) => t.event_id === id).length;
+    const ok = await confirm({
+      title: 'Hapus event ini?',
+      message: `Event "${ev?.name || 'tanpa nama'}" akan dihapus permanen beserta ${trxCount} pengeluaran dan seluruh data sesinya. Tindakan ini tidak bisa dibatalkan.`,
+      confirmText: 'Ya, Hapus Event',
+      tone: 'danger',
+    });
+    if (!ok) return;
     try {
       // Transaksi ikut terhapus oleh database (ON DELETE CASCADE).
       unwrap(await supabase.from('financial_events').delete().eq('id', id));
@@ -655,6 +689,7 @@ export default function AdminFinance({ activeSubTab = 'events', onSubTabChange }
                               onClick={() => handleDeleteTransaction(exp.id)}
                               className="p-1.5 text-zinc-400 hover:text-red-500 hover:bg-red-500/10 rounded-lg transition"
                               title="Hapus"
+                              aria-label="Hapus pengeluaran"
                             >
                               <FiTrash2 size={14} />
                             </button>
@@ -826,6 +861,7 @@ export default function AdminFinance({ activeSubTab = 'events', onSubTabChange }
                               onClick={() => handleDeleteEvent(ev.id)}
                               className="p-1.5 text-zinc-400 hover:text-red-500 hover:bg-red-500/10 rounded-lg transition"
                               title="Hapus Event"
+                              aria-label="Hapus event"
                             >
                               <FiTrash2 size={14} />
                             </button>

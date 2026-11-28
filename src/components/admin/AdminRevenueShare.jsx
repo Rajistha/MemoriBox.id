@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import toast from 'react-hot-toast';
 import {
-  FiPlus, FiX, FiTrash2, FiDownload, FiSave, FiRefreshCw, FiMaximize2, FiEye, FiEdit2, FiZoomIn, FiZoomOut, FiFileText, FiChevronDown, FiChevronUp, FiCheckCircle, FiSearch, FiFilePlus, FiLayers,
+  FiPlus, FiX, FiTrash2, FiDownload, FiSave, FiRefreshCw, FiMaximize2, FiEye, FiEdit2, FiZoomIn, FiZoomOut, FiFileText, FiChevronDown, FiChevronUp, FiCheckCircle, FiSearch, FiFilePlus, FiLayers, FiColumns,
 } from 'react-icons/fi';
 import { formatRupiah } from '@/lib/utils';
 import { fetchAllBranches, photoboxApi, mapLimit } from '@/lib/photobox';
@@ -278,9 +278,10 @@ export default function AdminRevenueShare() {
   const [saving, setSaving] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [formError, setFormError] = useState('');
-  const [viewMode, setViewMode] = useState('split'); // 'split' (formulir + pratinjau) | 'preview' (pratinjau A4 penuh) | 'history' (daftar laporan tersimpan)
+  const [viewMode, setViewMode] = useState('split'); // 'split' (formulir + pratinjau) | 'editor' (formulir saja) | 'preview' (pratinjau A4 penuh) | 'history' (daftar laporan tersimpan)
   const previewOnly = viewMode === 'preview';
   const historyOnly = viewMode === 'history';
+  const editorOnly = viewMode === 'editor';
   const [searchHistory, setSearchHistory] = useState('');
 
   const [baseline, setBaseline] = useState('');
@@ -371,7 +372,7 @@ export default function AdminRevenueShare() {
   const report = useMemo(() => formToReport(form), [form]);
   const calc = useMemo(() => computeShare(report), [report]);
   const company = profile || {};
-  const dirty = JSON.stringify(form) !== baseline;
+  const dirty = !loading && baseline !== '' && JSON.stringify(form) !== baseline;
   useUnsavedGuard(dirty);
 
   const branchOptions = useMemo(
@@ -550,32 +551,37 @@ export default function AdminRevenueShare() {
 
   return (
     <div className="space-y-5">
-      {/* Bilah atas: mode tampilan (Formulir | Pratinjau | Riwayat) + aksi */}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex items-center gap-1 bg-yellow-50 border border-line p-1 rounded-xl overflow-x-auto max-w-full">
-          <SegButton active={viewMode === 'split'} onClick={() => setViewMode('split')} icon={FiEdit2}>Formulir</SegButton>
-          <SegButton active={previewOnly} onClick={() => setViewMode('preview')} icon={FiEye}>Pratinjau</SegButton>
-          <SegButton active={historyOnly} onClick={() => setViewMode('history')} icon={FiLayers} badge={reports.length}>Riwayat</SegButton>
+      {/* Kartu kontrol (sama dengan Invoice): judul + nomor laporan, tombol aksi, lalu tab tampilan dan status */}
+      <div className="bg-surface p-4 sm:p-5 rounded-xl border border-line space-y-4">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+          <div className="min-w-0 xl:flex-1">
+            <h3 className="text-xl sm:text-2xl font-bold text-ink-900 font-heading tracking-tight">Bagi Hasil</h3>
+            <p className="text-sm text-ink-500 mt-0.5 tabular-nums">{form.number}</p>
+          </div>
+
+          <div className="flex items-center gap-2 overflow-x-auto min-w-0 max-w-full p-1 -m-1 [&>*]:shrink-0">
+            <Btn variant="secondary" icon={FiFilePlus} onClick={newReport} aria-label="Buat laporan baru">Laporan Baru</Btn>
+            <Btn variant="dark" icon={FiSave} loading={saving} onClick={handleSave}>Simpan</Btn>
+            <Btn variant="primary" icon={FiDownload} loading={downloading} onClick={handleDownload}>Unduh PDF</Btn>
+            <Btn variant="secondary" icon={FiEye} onClick={openFull}>Pratinjau</Btn>
+          </div>
         </div>
-        <div className="flex items-center gap-2 overflow-x-auto shrink-0 sm:ml-auto max-w-full">
-          <Btn variant="secondary" icon={FiFilePlus} onClick={newReport}>Laporan baru</Btn>
-          {!historyOnly && (
-            <>
-              <Btn variant="secondary" icon={FiSave} loading={saving} onClick={handleSave}>Simpan</Btn>
-              <Btn variant="primary" icon={FiDownload} loading={downloading} onClick={handleDownload}>Unduh PDF</Btn>
-            </>
-          )}
+
+        <div className="flex items-center justify-between gap-3 pt-3 border-t border-line">
+          <div className="flex items-center gap-1 bg-yellow-50 border border-line p-1 rounded-xl overflow-x-auto">
+            <SegButton active={viewMode === 'split'} onClick={() => setViewMode('split')} icon={FiColumns}>Split View</SegButton>
+            <SegButton active={editorOnly} onClick={() => setViewMode('editor')} icon={FiEdit2}>Editor</SegButton>
+            <SegButton active={previewOnly} onClick={() => setViewMode('preview')} icon={FiMaximize2}>Pratinjau A4</SegButton>
+            <SegButton active={historyOnly} onClick={() => setViewMode('history')} icon={FiLayers} badge={reports.length}>Riwayat</SegButton>
+          </div>
+
+          <div className="hidden md:flex items-center gap-2 text-xs text-ink-500 shrink-0">
+            <span className="tabular-nums text-xs font-bold text-yellow-800 bg-yellow-100 px-2.5 py-0.5 rounded-lg border border-yellow-300">{form.number}</span>
+            <span>•</span>
+            <span className="font-semibold text-ink-900">{form.paidAt ? 'Lunas' : form.id ? 'Tersimpan' : 'Belum disimpan'}</span>
+          </div>
         </div>
       </div>
-
-      {!historyOnly && (
-        <p className="text-xs text-ink-500 flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="tabular-nums text-xs font-bold text-yellow-800 bg-yellow-100 px-2.5 py-0.5 rounded-lg border border-yellow-300">{form.number}</span>
-          <span>{periodLabel(form.period)}</span>
-          <span aria-hidden="true">•</span>
-          <span className="font-semibold text-ink-900">{form.id ? 'Tersimpan' : 'Belum disimpan'}</span>
-        </p>
-      )}
 
       {offline && (
         <p className="text-xs text-ink-700 bg-yellow-50 border border-yellow-200 rounded-lg px-3 py-2" role="status">
@@ -642,7 +648,7 @@ export default function AdminRevenueShare() {
 
       <div
         className={`grid grid-cols-1 gap-5 items-start ${historyOnly ? 'hidden' : ''} ${
-          previewOnly ? '' : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]'
+          previewOnly || editorOnly ? '' : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]'
         }`}
       >
         {/* KIRI: satu kartu formulir (disembunyikan, bukan dibongkar, saat mode pratinjau agar isian tidak hilang) */}
@@ -887,7 +893,7 @@ export default function AdminRevenueShare() {
         </div>
 
         {/* KANAN: pratinjau + ringkasan */}
-        <div className={`space-y-5 min-w-0 ${previewOnly ? 'max-w-212.5 mx-auto w-full' : 'lg:sticky lg:top-4'}`}>
+        <div className={`space-y-5 min-w-0 ${editorOnly ? 'hidden' : ''} ${previewOnly ? 'max-w-212.5 mx-auto w-full' : 'lg:sticky lg:top-4'}`}>
           <Section title="Preview PDF" description="Seret untuk menggeser, cubit untuk zoom.">
             <PreviewCanvas report={report} calc={calc} company={company} sheetRef={sheetRef} onExpand={openFull} />
           </Section>

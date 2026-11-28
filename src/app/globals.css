@@ -51,12 +51,19 @@
 
 html,
 body {
-  scroll-behavior: smooth;
   scroll-padding-top: 80px;
+  /* "clip" menahan geser horizontal TANPA menjadikan html/body wadah gulir sendiri. "overflow-x: hidden" pada html dan body
+     sekaligus membuat dua wadah gulir bersarang, penyebab klasik scroll patah-patah. */
   overflow-x: hidden;
-  max-width: 100vw;
+  overflow-x: clip;
   background-color: #FAFAF8;
   color: #18181B;
+}
+
+/* Gulir halus hanya di html (bukan body) dan dimatikan bagi pengguna yang memilih kurangi gerakan. */
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
 }
 
 /* Scoped Font Styling for A4 Printable Document */
@@ -106,10 +113,8 @@ body {
 }
 .marquee-reverse { animation-direction: reverse; }
 .marquee { contain: layout paint; }
-.marquee-track { will-change: transform; }
-
-/* Bagian jauh di bawah layar tidak dirender sampai mendekat (hemat kerja layout/paint saat halaman dibuka). */
-.cv-auto { content-visibility: auto; contain-intrinsic-size: auto 720px; }
+/* Animasi berulang dijeda saat elemennya di luar layar (diatur oleh MotionGate), agar tidak membebani saat scroll. */
+[data-offscreen='true'] { animation-play-state: paused; }
 .marquee:hover .marquee-track { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) {
   .marquee-track { animation: none; }
