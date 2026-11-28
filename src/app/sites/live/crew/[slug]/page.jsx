@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback, use } from 'react';
-import toast, { Toaster } from 'react-hot-toast';
+import toast from 'react-hot-toast';
+import ThemedToaster from '@/components/ui/ThemedToaster';
 import {
   FiCalendar,
   FiPlus,
@@ -166,7 +167,7 @@ export default function CrewSesiPage({ params }) {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 select-none pb-20 font-sans">
       <title>Catat Sesi - MemoriBox.id</title>
-      <Toaster position="top-center" />
+      <ThemedToaster />
 
       {status === 'loading' && (
         <div className="flex flex-col items-center justify-center py-24 gap-3">
@@ -194,7 +195,7 @@ export default function CrewSesiPage({ params }) {
           {/* Header */}
           <div className="flex items-center justify-between pb-3 border-b border-slate-200">
             <div>
-              <span className="text-[10px] uppercase tracking-wider text-yellow-800 bg-yellow-100 px-2 py-0.5 rounded font-bold border border-yellow-300">
+              <span className="text-xs uppercase tracking-wider text-yellow-800 bg-yellow-100 px-2 py-0.5 rounded font-bold border border-yellow-300">
                 Operator Sesi Foto
               </span>
               <h1 className="text-lg font-heading font-extrabold text-slate-900 mt-1">
@@ -218,7 +219,7 @@ export default function CrewSesiPage({ params }) {
           {/* Total Bar */}
           <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs flex items-center justify-between">
             <div>
-              <p className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">
+              <p className="text-xs uppercase tracking-wider text-slate-500 font-bold">
                 Total Sesi & Omzet
               </p>
               <p className="text-xl font-heading font-extrabold text-slate-900 mt-1">
@@ -271,7 +272,7 @@ export default function CrewSesiPage({ params }) {
             <div className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl p-2.5">
               <div>
                 <span className="text-xs font-bold text-slate-800 block">Cetak Ekstra</span>
-                <span className="text-[10px] text-slate-500">
+                <span className="text-xs text-slate-500">
                   +{formatRp(pricing.printPrice)} per lembar
                 </span>
               </div>
@@ -332,7 +333,7 @@ export default function CrewSesiPage({ params }) {
               <h2 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
                 Riwayat Sesi
               </h2>
-              <span className="text-[11px] text-slate-400">Geser ke kiri untuk hapus</span>
+              <span className="text-xs text-slate-400">Geser ke kiri untuk hapus</span>
             </div>
 
             {sessions.length === 0 ? (
@@ -348,7 +349,7 @@ export default function CrewSesiPage({ params }) {
                         </span>
                         {!percent && (
                           <span
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                            className={`text-xs font-bold px-2 py-0.5 rounded-xs ${
                               s.no_voucher
                                 ? 'bg-slate-100 text-slate-700'
                                 : 'bg-yellow-100 text-yellow-900 border border-yellow-300/80'
@@ -358,7 +359,7 @@ export default function CrewSesiPage({ params }) {
                           </span>
                         )}
                         {s.prints > 0 && (
-                          <span className="text-[10px] text-slate-500 font-semibold">
+                          <span className="text-xs text-slate-500 font-semibold">
                             +{s.prints} print
                           </span>
                         )}
@@ -367,7 +368,7 @@ export default function CrewSesiPage({ params }) {
                         <span className="text-xs font-bold text-slate-800 font-mono">
                           {formatRp(sessionPrice(s, pricing))}
                         </span>
-                        <span className="text-[10px] text-slate-400 font-mono">
+                        <span className="text-xs text-slate-400 font-mono">
                           {new Date(s.created_at).toLocaleTimeString('id-ID', {
                             hour: '2-digit',
                             minute: '2-digit',

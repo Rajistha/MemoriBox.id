@@ -54,7 +54,7 @@ Satu aplikasi melayani lima ranah. Pemisahan dilakukan di `src/proxy.js` berdasa
 | ------------------------------------------------ | ----------------------- | ---------------------- |
 | Landing page dan shortlink                       | `/`                     | `memoribox.id`         |
 | Seluruh admin (wajib login)                      | `/admin`                | `app.memoribox.id`     |
-| Halaman bio-link publik                          | `/bio`                  | `link.memoribox.id`    |
+| Halaman bio-link publik                          | `/bio`                  | `bio.memoribox.id`     |
 | Sesi pelanggan dan input kru sesi                | `/live/...`             | `live.memoribox.id`    |
 | Antrean tamu, layar TV, kios QR, dan kru antrean | `/queue/...`            | `queue.memoribox.id`   |
 

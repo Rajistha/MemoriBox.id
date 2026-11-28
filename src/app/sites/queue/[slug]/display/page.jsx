@@ -79,7 +79,7 @@ export default function TVDisplayPage({ params }) {
         open(
           (closeModal) => (
             <div className="flex flex-col items-center text-center p-4 gap-4">
-              <div className="w-16 h-16 rounded-3xl bg-yellow-100 text-yellow-800 flex items-center justify-center animate-bounce">
+              <div className="w-16 h-16 rounded-sm bg-yellow-100 text-yellow-800 flex items-center justify-center animate-bounce">
                 <FiVolume2 className="text-3xl" />
               </div>
               <div>
@@ -93,7 +93,6 @@ export default function TVDisplayPage({ params }) {
               <Button
                 variant="primary"
                 size="lg"
-                pill
                 className="px-8 font-extrabold mt-2 text-base"
                 onClick={() => {
                   unlockAudio();
@@ -158,7 +157,7 @@ export default function TVDisplayPage({ params }) {
             type="button"
             aria-pressed={audioUnlocked && !muted}
             aria-label={!audioUnlocked ? 'Aktifkan suara' : muted ? 'Nyalakan suara' : 'Matikan suara'}
-            className={`min-h-11 px-4 rounded-full text-xs font-bold flex items-center gap-2 border cursor-pointer transition ${
+            className={`min-h-11 px-4 rounded-sm text-xs font-bold flex items-center gap-2 border cursor-pointer transition ${
               !audioUnlocked
                 ? 'bg-amber-50 border-amber-200 text-warning'
                 : muted
@@ -192,7 +191,7 @@ export default function TVDisplayPage({ params }) {
           <button
             type="button"
             onClick={toggleFullscreen}
-            className="p-2.5 rounded-xl border border-line bg-surface text-ink-700 hover:bg-yellow-100 transition"
+            className="p-2.5 rounded-sm border border-line bg-surface text-ink-700 hover:bg-yellow-100 transition"
             aria-label="Layar Penuh"
           >
             <FiMaximize className="text-lg" />
@@ -204,18 +203,25 @@ export default function TVDisplayPage({ params }) {
       <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch pt-6 overflow-hidden">
         {/* Left Col: Sedang Dipanggil (Spotlight 7 cols) */}
         <div className="lg:col-span-7 flex flex-col">
-          <div className="h-full bg-surface rounded-3xl border-3 border-yellow-500 shadow-float p-8 sm:p-12 flex flex-col justify-between items-center text-center relative overflow-hidden">
+          <div className="h-full bg-surface rounded-sm border-3 border-yellow-500 shadow-float p-8 sm:p-12 flex flex-col justify-between items-center text-center relative overflow-hidden">
             {/* Pulsing indicator pill */}
-            <div className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-yellow-500 text-ink-900 font-extrabold text-sm sm:text-base tracking-wide shadow-sm animate-pulse">
+            <div className="inline-flex items-center gap-2 px-5 py-2 rounded-sm bg-yellow-500 text-ink-900 font-extrabold text-sm sm:text-base tracking-wide shadow-sm animate-pulse">
               <FiVolume2 className="text-lg" />
               <span>SEDANG DIPANGGIL</span>
             </div>
 
             {/* Giant Number Spotlight */}
             <div className="my-auto py-4">
-              <span className="font-heading font-black text-[clamp(90px,16vw,180px)] leading-none text-ink-900 tracking-tight">
-                {currentlyCalled ? currentlyCalled.queue_number : '—'}
-              </span>
+              {currentlyCalled ? (
+                <span className="font-heading font-black text-[clamp(90px,16vw,180px)] leading-none text-ink-900 tracking-tight">
+                  {currentlyCalled.queue_number}
+                </span>
+              ) : (
+                // Belum ada panggilan: ikon jam di kotak kuning muda (garis "—" pada huruf setebal ini tampak seperti balok hitam).
+                <span className="inline-flex size-32 sm:size-40 items-center justify-center rounded-sm bg-yellow-100 text-yellow-800" aria-hidden="true">
+                  <FiClock className="text-6xl sm:text-7xl" />
+                </span>
+              )}
               <div className="mt-4">
                 <span className="text-xl sm:text-2xl font-heading font-bold text-yellow-800">
                   {currentlyCalled ? (currentlyCalled.name ? `Tamu: ${currentlyCalled.name}` : 'Silakan menuju booth') : 'Menunggu Panggilan Berikutnya'}
@@ -226,7 +232,7 @@ export default function TVDisplayPage({ params }) {
             {/* Sub note */}
             {/* Keterangan mengikuti status nomor aktif; tidak tampil bila belum ada yang dipanggil. */}
             {currentlyCalled && (
-              <div className="w-full bg-yellow-50 py-3 px-6 rounded-2xl border border-yellow-200 flex items-center justify-center gap-2 text-xs sm:text-sm text-ink-700 font-semibold">
+              <div className="w-full bg-yellow-50 py-3 px-6 rounded-sm border border-yellow-200 flex items-center justify-center gap-2 text-xs sm:text-sm text-ink-700 font-semibold">
                 <FiCheckCircle className="text-success text-base shrink-0" />
                 <span>
                   {currentlyCalled.status === 'serving'
@@ -241,7 +247,7 @@ export default function TVDisplayPage({ params }) {
         </div>
 
         {/* Right Col: Antrian Berikutnya (5 cols) */}
-        <div className="lg:col-span-5 flex flex-col bg-surface rounded-3xl border border-line shadow-card p-6 sm:p-7 justify-between overflow-hidden">
+        <div className="lg:col-span-5 flex flex-col bg-surface rounded-sm border border-line shadow-card p-6 sm:p-7 justify-between overflow-hidden">
           <div className="flex items-center justify-between pb-3 border-b border-line">
             <div className="flex items-center gap-2">
               <FiClock className="text-yellow-700 text-xl" />
@@ -249,7 +255,7 @@ export default function TVDisplayPage({ params }) {
                 Antrian Berikutnya
               </h3>
             </div>
-            <span className="text-xs font-bold text-ink-500 bg-bg px-2.5 py-1 rounded-full border border-line">
+            <span className="text-xs font-bold text-ink-500 bg-bg px-2.5 py-1 rounded-sm border border-line">
               {upcomingQueue.length} Menunggu
             </span>
           </div>
@@ -264,17 +270,17 @@ export default function TVDisplayPage({ params }) {
               upcomingQueue.map((item, idx) => (
                 <div
                   key={item.queue_number}
-                  className="bg-yellow-50/70 border border-line rounded-2xl p-4 flex items-center justify-between transition hover:bg-yellow-100"
+                  className="bg-yellow-50/70 border border-line rounded-sm p-4 flex items-center justify-between transition hover:bg-yellow-100"
                 >
                   <div className="flex items-center gap-3.5">
-                    <span className="w-8 h-8 rounded-xl bg-ink-900 text-yellow-400 font-heading font-extrabold text-sm flex items-center justify-center">
+                    <span className="w-8 h-8 rounded-sm bg-ink-900 text-yellow-400 font-heading font-extrabold text-sm flex items-center justify-center">
                       {idx + 1}
                     </span>
                     <span className="font-heading font-black text-2xl text-ink-900">
                       {item.queue_number}
                     </span>
                   </div>
-                  <span className="text-xs font-bold text-yellow-800 bg-yellow-200/80 px-2.5 py-1 rounded-full">
+                  <span className="text-xs font-bold text-yellow-800 bg-yellow-200/80 px-2.5 py-1 rounded-sm">
                     {item.name || 'Menunggu'}
                   </span>
                 </div>
@@ -284,7 +290,7 @@ export default function TVDisplayPage({ params }) {
 
           {/* QR ambil nomor */}
           <div className="pt-3 border-t border-line flex items-center gap-4 shrink-0">
-            <div className="bg-white rounded-2xl border border-line p-2 shrink-0 size-[clamp(7rem,22vh,12rem)] flex items-center justify-center">
+            <div className="bg-white rounded-sm border border-line p-2 shrink-0 size-[clamp(7rem,22vh,12rem)] flex items-center justify-center">
               {qrDataUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={qrDataUrl} alt="QR untuk mengambil nomor antrean" className="w-full h-full object-contain block" />

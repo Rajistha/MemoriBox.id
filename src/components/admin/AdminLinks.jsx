@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import {
   FiPlus,
@@ -8,7 +8,6 @@ import {
   FiEdit2,
   FiEye,
   FiEyeOff,
-  FiUpload,
   FiLink,
   FiCamera,
   FiCalendar,
@@ -21,14 +20,18 @@ import {
   FiArrowUp,
   FiArrowDown,
   FiExternalLink,
-  FiX,
   FiSave,
+  FiX,
 } from 'react-icons/fi';
 import ErrorState from '@/components/ui/ErrorState';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { useModal } from '@/components/ui/ModalProvider';
+import { PageHeader, Btn, Field, IconButton, EmptyBlock, ModalForm, FormGroup } from '@/components/admin/PhotoboxUi';
 import { supabase } from '@/lib/supabase';
 import { openExternal } from '@/lib/openExternal';
 import { siteUrl, isLocalHost } from '@/lib/domains';
 import { DEFAULT_LINKTREE_PROFILE, DEFAULT_LINKS } from '@/lib/linktreeDefaults';
+import LinkTreeView from '@/components/landing/LinkTreeView';
 
 const PRESET_ICONS = [
   { id: 'camera', label: 'Kamera', Icon: FiCamera },
@@ -41,57 +44,152 @@ const PRESET_ICONS = [
   { id: 'link', label: 'Tautan', Icon: FiLink },
 ];
 
-const SOCIALS = [
-  { platform: 'whatsapp', label: 'WhatsApp', placeholder: 'https://wa.me/62...' },
-  { platform: 'instagram', label: 'Instagram', placeholder: 'https://instagram.com/...' },
-  { platform: 'tiktok', label: 'TikTok', placeholder: 'https://tiktok.com/@...' },
-  { platform: 'website', label: 'Website', placeholder: siteUrl('') },
-];
-
 const isHeader = (item) => item.type === 'header';
+const EMPTY_LINK = { title: '', subtitle: '', url: '', badge: '', isHighlighted: false, openNewTab: false, isActive: true, icon: 'camera', sectionId: '' };
+
+/**
+ * Pratinjau halaman bio publik di bingkai ponsel. Memakai komponen yang sama dengan halaman asli, jadi tampilannya identik
+ * dan ikut berubah saat tautan diedit (termasuk yang belum disimpan). Isinya tidak bisa diklik; hanya bisa digulir.
+ */
+function BioPreview({ profile, links, className = '' }) {
+  return (
+    <div className={`rounded-3xl border-4 border-ink-900 bg-white overflow-hidden ${className}`}>
+      <div className="h-full overflow-y-auto overscroll-contain">
+        <div className="pointer-events-none select-none" aria-hidden="true">
+          <LinkTreeView profile={profile} links={links} preview />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Form (isi modal) tambah / ubah satu tautan bio. Perubahan baru masuk daftar lokal; disimpan ke database lewat "Simpan perubahan". */
+function LinkForm({ link, onCancel, onSubmit }) {
+  const [form, setForm] = useState(link ? { ...EMPTY_LINK, ...link, sectionId: '' } : EMPTY_LINK);
+  const [error, setError] = useState('');
+
+  const submit = (e) => {
+    e.preventDefault();
+    if (!form.title.trim() || !form.url.trim()) return setError('Judul dan URL wajib diisi.');
+    onSubmit({ ...form, title: form.title.trim(), url: form.url.trim() });
+  };
+
+  return (
+    <ModalForm title={link ? 'Ubah Tautan' : 'Tambah Tautan'} subtitle="Tautan tampil di halaman bio publik." onSubmit={submit} onCancel={onCancel} saveLabel="Simpan tautan" error={error}>
+      <Field label="Judul tautan *" placeholder="Misal: Booking Jadwal Photobooth" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} autoFocus />
+      <Field label="Sub-judul / keterangan" placeholder="Misal: Cek ketersediaan tanggal & reservasi" value={form.subtitle} onChange={(e) => setForm({ ...form, subtitle: e.target.value })} />
+      <Field label="Target URL *" placeholder="https://... atau /#pricelist" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} />
+      <div>
+        <span className="block text-xs font-bold text-ink-700 tracking-wide mb-1.5">Ikon tautan</span>
+        <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="Ikon tautan">
+          {PRESET_ICONS.map(({ id, label, Icon }) => (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={form.icon === id}
+              onClick={() => setForm({ ...form, icon: id })}
+              className={`min-h-14 p-2 rounded-lg border flex flex-col items-center justify-center gap-1 transition cursor-pointer ${form.icon === id ? 'bg-yellow-500 text-ink-900 border-yellow-500 font-bold' : 'bg-white hover:bg-bg text-ink-700 border-line'}`}
+            >
+              <Icon size={16} aria-hidden="true" />
+              <span className="text-xs">{label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="grid sm:grid-cols-2 gap-4 items-end">
+        <Field label="Badge (opsional)" placeholder="Misal: Populer" value={form.badge} onChange={(e) => setForm({ ...form, badge: e.target.value })} />
+        <label className="flex items-center gap-3 min-h-10 cursor-pointer select-none">
+          <input type="checkbox" checked={form.isHighlighted} onChange={(e) => setForm({ ...form, isHighlighted: e.target.checked })} className="size-5 accent-yellow-500" />
+          <span className="text-sm font-medium text-ink-900">Sorot utama</span>
+        </label>
+      </div>
+    </ModalForm>
+  );
+}
+
+/** Form (isi modal) tambah / ubah header kategori. */
+function SectionForm({ section, onCancel, onSubmit }) {
+  const [title, setTitle] = useState(section?.title || '');
+  const [error, setError] = useState('');
+
+  const submit = (e) => {
+    e.preventDefault();
+    if (!title.trim()) return setError('Nama header wajib diisi.');
+    onSubmit(title.trim());
+  };
+
+  return (
+    <ModalForm title={section ? 'Ubah Header Kategori' : 'Tambah Header Kategori'} subtitle="Pengelompok tautan di halaman bio." onSubmit={submit} onCancel={onCancel} saveLabel="Simpan header" error={error}>
+      <Field label="Nama header / kategori *" placeholder="Misal: Layanan & Booking" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus />
+    </ModalForm>
+  );
+}
+
+/** Form (isi modal) pengaturan profil bio-link; langsung disimpan ke database. */
+function ProfileForm({ profile, onCancel, onSave }) {
+  const [draft, setDraft] = useState(() => structuredClone(profile));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!draft.name?.trim() || !draft.handle?.trim()) return setError('Nama brand dan handle wajib diisi.');
+    setError('');
+    setBusy(true);
+    const ok = await onSave(draft);
+    if (!ok) setBusy(false);
+  };
+
+  return (
+    <ModalForm title="Profil Bio-Link" subtitle="Identitas dan media sosial di halaman bio." onSubmit={submit} onCancel={onCancel} busy={busy} saveLabel="Simpan profil" error={error}>
+      <div className="grid sm:grid-cols-2 gap-4">
+        <Field label="Nama brand *" value={draft.name || ''} onChange={(e) => setDraft({ ...draft, name: e.target.value })} autoFocus />
+        <Field label="Handle *" value={draft.handle || ''} onChange={(e) => setDraft({ ...draft, handle: e.target.value })} />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="bio-text" className="text-xs font-bold text-ink-700 tracking-wide">Bio ringkas</label>
+        <textarea
+          id="bio-text"
+          rows={3}
+          value={draft.bio || ''}
+          onChange={(e) => setDraft({ ...draft, bio: e.target.value })}
+          className="w-full px-3.5 py-2.5 rounded-lg border border-line bg-surface text-sm text-ink-900 resize-y focus:outline-none focus:ring-2 focus:ring-yellow-500 focus:border-transparent"
+        />
+      </div>
+      <FormGroup title="Tautan media sosial">
+        <div className="space-y-3">
+          {(draft.socials || []).map((soc, idx) => (
+            <Field
+              key={soc.platform}
+              label={soc.label || soc.platform}
+              type="url"
+              inputMode="url"
+              value={soc.url || ''}
+              placeholder={`URL ${soc.platform}`}
+              onChange={(e) => setDraft({ ...draft, socials: draft.socials.map((s, i) => (i === idx ? { ...s, url: e.target.value } : s)) })}
+            />
+          ))}
+        </div>
+      </FormGroup>
+    </ModalForm>
+  );
+}
 
 export default function AdminLinks() {
+  const { confirm, open } = useModal();
   const [profile, setProfile] = useState(DEFAULT_LINKTREE_PROFILE);
   const [links, setLinks] = useState(DEFAULT_LINKS);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
 
-  // Link Modal State
-  const [linkModal, setLinkModal] = useState(null); // { id: null | string }
-  const [form, setForm] = useState({
-    title: '',
-    subtitle: '',
-    url: '',
-    badge: '',
-    isHighlighted: false,
-    openNewTab: false,
-    isActive: true,
-    icon: 'camera',
-    sectionId: '',
-  });
-
-  // Section Modal State
-  const [sectionModal, setSectionModal] = useState(null);
-  const [sectionTitle, setSectionTitle] = useState('');
-
-  // Profile Modal State
-  const [profileOpen, setProfileOpen] = useState(false);
-  const [profileDraft, setProfileDraft] = useState(DEFAULT_LINKTREE_PROFILE);
-
-  // Delete Modal
-  const [toDelete, setToDelete] = useState(null);
-
-  const loadData = async (isRefresh = false) => {
-    if (isRefresh) setLoading(true);
+  const loadData = async () => {
+    setLoading(true);
     setLoadError(false);
     try {
-      const { data, error } = await supabase
-        .from('settings')
-        .select('value')
-        .eq('key', 'linktree')
-        .maybeSingle();
-
+      const { data, error } = await supabase.from('settings').select('value').eq('key', 'linktree').maybeSingle();
       if (error) throw error;
       if (data?.value) {
         if (data.value.profile) setProfile(data.value.profile);
@@ -107,35 +205,34 @@ export default function AdminLinks() {
   };
 
   useEffect(() => {
-    let ignore = false;
-    async function init() {
-      await loadData(false);
-    }
-    init();
-    return () => {
-      ignore = true;
+    const init = async () => {
+      await loadData();
     };
+    init();
   }, []);
 
+  /** Menyimpan seluruh dokumen bio-link. Mengembalikan true bila berhasil. */
   const handleSaveAll = async (newLinks = links, newProfile = profile) => {
+    setSaving(true);
     try {
-      const payload = {
-        profile: newProfile,
-        links: newLinks,
-        updated_at: new Date().toISOString(),
-      };
-
-      const { error } = await supabase
-        .from('settings')
-        .upsert({ key: 'linktree', value: payload, updated_at: payload.updated_at }, { onConflict: 'key' });
+      const updated_at = new Date().toISOString();
+      const { error } = await supabase.from('settings').upsert({ key: 'linktree', value: { profile: newProfile, links: newLinks, updated_at }, updated_at }, { onConflict: 'key' });
       if (error) throw error;
-
       setDirty(false);
       toast.success('Bio-link berhasil disimpan!');
+      return true;
     } catch (err) {
       console.error('Simpan bio-link gagal:', err);
       toast.error(`Gagal menyimpan bio-link: ${err?.message || 'Error'}`);
+      return false;
+    } finally {
+      setSaving(false);
     }
+  };
+
+  const change = (next) => {
+    setLinks(next);
+    setDirty(true);
   };
 
   const move = (idx, dir) => {
@@ -143,643 +240,187 @@ export default function AdminLinks() {
     if (target < 0 || target >= links.length) return;
     const copy = [...links];
     [copy[idx], copy[target]] = [copy[target], copy[idx]];
-    setLinks(copy);
-    setDirty(true);
+    change(copy);
   };
 
-  const toggleActive = (id) => {
-    const updated = links.map((l) => (l.id === id ? { ...l, isActive: l.isActive === false } : l));
-    setLinks(updated);
-    setDirty(true);
+  const toggleActive = (id) => change(links.map((l) => (l.id === id ? { ...l, isActive: l.isActive === false } : l)));
+
+  const handleDelete = async (item) => {
+    const ok = await confirm({ title: 'Hapus item ini?', message: `"${item.title}" akan dihapus dari daftar bio-link. Klik "Simpan perubahan" untuk menerapkannya.`, confirmText: 'Hapus', tone: 'danger' });
+    if (!ok) return;
+    change(links.filter((l) => l.id !== item.id));
+    toast.success('Item dihapus dari daftar');
   };
 
-  const openAddLink = () => {
-    setForm({
-      title: '',
-      subtitle: '',
-      url: '',
-      badge: '',
-      isHighlighted: false,
-      openNewTab: false,
-      isActive: true,
-      icon: 'camera',
-      sectionId: '',
-    });
-    setLinkModal({ id: null });
-  };
-
-  const openEditLink = (link) => {
-    setForm({
-      title: link.title || '',
-      subtitle: link.subtitle || '',
-      url: link.url || '',
-      badge: link.badge || '',
-      isHighlighted: !!link.isHighlighted,
-      openNewTab: !!link.openNewTab,
-      isActive: link.isActive !== false,
-      icon: link.icon || 'camera',
-      sectionId: '',
-    });
-    setLinkModal({ id: link.id });
-  };
-
-  const submitLink = (e) => {
-    e.preventDefault();
-    if (!form.title.trim() || !form.url.trim()) {
-      toast.error('Judul dan URL wajib diisi');
-      return;
-    }
-
-    if (linkModal.id) {
-      const updated = links.map((l) => (l.id === linkModal.id ? { ...l, ...form } : l));
-      setLinks(updated);
-    } else {
-      const created = {
-        id: `link_${Date.now()}`,
-        type: 'link',
-        clicks: 0,
-        ...form,
-      };
-      setLinks([...links, created]);
-    }
-
-    setDirty(true);
-    setLinkModal(null);
-  };
-
-  const submitSection = (e) => {
-    e.preventDefault();
-    if (!sectionTitle.trim()) return;
-
-    if (sectionModal?.id) {
-      const updated = links.map((l) => (l.id === sectionModal.id ? { ...l, title: sectionTitle } : l));
-      setLinks(updated);
-    } else {
-      const created = {
-        id: `header_${Date.now()}`,
-        type: 'header',
-        title: sectionTitle,
-        isActive: true,
-      };
-      setLinks([...links, created]);
-    }
-
-    setDirty(true);
-    setSectionModal(null);
-    setSectionTitle('');
-  };
-
-  const confirmDelete = () => {
-    if (!toDelete) return;
-    const updated = links.filter((l) => l.id !== toDelete.id);
-    setLinks(updated);
-    setDirty(true);
-    setToDelete(null);
-    toast.success('Item berhasil dihapus');
-  };
-
-  const saveProfileSettings = (e) => {
-    e.preventDefault();
-    setProfile(profileDraft);
-    setProfileOpen(false);
-    setDirty(true);
-    handleSaveAll(links, profileDraft);
-  };
-
-  if (loadError) {
-    return <ErrorState title="Gagal memuat bio-link" message="Editor dikunci agar data bio-link Anda tidak tertimpa." onRetry={() => loadData(true)} />;
-  }
-
-  if (loading) {
-    return (
-      <div className="flex justify-center py-24">
-        <div className="w-10 h-10 border-4 border-line border-t-yellow-400 rounded-full animate-spin" />
-      </div>
+  // Form tautan, header kategori, dan profil tampil sebagai modal (bottom sheet di layar sempit).
+  const openLink = (link) =>
+    open(
+      (close) => (
+        <LinkForm
+          link={link}
+          onCancel={() => close()}
+          onSubmit={(values) => {
+            if (link) change(links.map((l) => (l.id === link.id ? { ...l, ...values } : l)));
+            else change([...links, { id: `link_${Date.now()}`, type: 'link', clicks: 0, ...values }]);
+            close();
+          }}
+        />
+      ),
+      { size: 'md' },
     );
-  }
+
+  const openSection = (section) =>
+    open(
+      (close) => (
+        <SectionForm
+          section={section}
+          onCancel={() => close()}
+          onSubmit={(title) => {
+            if (section) change(links.map((l) => (l.id === section.id ? { ...l, title } : l)));
+            else change([...links, { id: `header_${Date.now()}`, type: 'header', title, isActive: true }]);
+            close();
+          }}
+        />
+      ),
+      { size: 'md' },
+    );
+
+  const openProfile = () =>
+    open(
+      (close) => (
+        <ProfileForm
+          profile={profile}
+          onCancel={() => close()}
+          onSave={async (draft) => {
+            const ok = await handleSaveAll(links, draft);
+            if (ok) {
+              setProfile(draft);
+              close();
+            }
+            return ok;
+          }}
+        />
+      ),
+      { size: 'md' },
+    );
+
+  // Di layar sempit pratinjau tidak muat di samping daftar, jadi dibuka lewat tombol sebagai modal.
+  const openPreview = () =>
+    open(
+      (close) => (
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="font-heading font-bold text-lg text-ink-900">Pratinjau halaman bio</h3>
+            <button type="button" onClick={() => close()} className="size-11 flex items-center justify-center rounded-lg text-ink-500 hover:bg-yellow-50 cursor-pointer" aria-label="Tutup">
+              <FiX className="text-lg" />
+            </button>
+          </div>
+          <BioPreview profile={profile} links={links} className="h-[70dvh] max-w-sm w-full mx-auto" />
+        </div>
+      ),
+      { size: 'md' },
+    );
+
+  if (loadError) return <ErrorState title="Gagal memuat bio-link" message="Editor dikunci agar data bio-link Anda tidak tertimpa." onRetry={loadData} />;
+
+  const publicUrl = isLocalHost() ? '/bio' : siteUrl('link');
 
   return (
-    <div className="space-y-6 max-w-6xl">
-      {/* Top Banner */}
-      <div className="bg-white border border-line rounded-2xl p-6 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-bold text-ink-900 font-heading">
-            Tautan Bio
-          </h2>
-          <p className="mt-1 text-sm text-ink-500 tabular-nums">{siteUrl('link').replace('https://', '')}</p>
-        </div>
+    <div className="space-y-4 pb-24 lg:pb-0">
+      <PageHeader
+        title="Tautan Bio"
+        subtitle={siteUrl('link').replace('https://', '')}
+        actions={
+          <div className="flex items-center gap-2 overflow-x-auto">
+            <Btn variant="secondary" icon={FiExternalLink} onClick={() => openExternal(publicUrl)} className="shrink-0">Buka halaman</Btn>
+            <Btn variant="secondary" icon={FiSettings} onClick={openProfile} className="shrink-0">Profil</Btn>
+            <Btn variant="primary" icon={FiSave} onClick={() => handleSaveAll()} disabled={!dirty} loading={saving} className="shrink-0">Simpan perubahan</Btn>
+          </div>
+        }
+      />
 
-        <div className="flex items-center gap-2 overflow-x-auto shrink-0">
-          <button
-            type="button"
-            onClick={() => openExternal(isLocalHost() ? '/bio' : siteUrl('link'))}
-            className="py-2.5 px-4 text-xs font-semibold text-ink-700 bg-white hover:bg-yellow-50 border border-line rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer shrink-0"
-          >
-            <FiExternalLink /> Buka Halaman
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setProfileDraft(structuredClone(profile));
-              setProfileOpen(true);
-            }}
-            className="py-2.5 px-4 text-xs font-semibold text-ink-700 bg-white hover:bg-bg border border-line rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
-          >
-            <FiSettings /> Profil Bio
-          </button>
-          <button
-            type="button"
-            onClick={() => handleSaveAll()}
-            disabled={!dirty}
-            className="bg-yellow-400 hover:bg-yellow-300 text-ink-900 font-bold text-xs py-2.5 px-5 rounded-xl shadow-xs transition-colors flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
-          >
-            <FiSave /> Simpan Perubahan
-          </button>
-        </div>
+      {dirty && <p className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2" role="status">Ada perubahan yang belum disimpan.</p>}
+
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_22rem] gap-5 items-start">
+      <div className="space-y-4 min-w-0">
+      <div className="flex items-center gap-2 overflow-x-auto">
+        <Btn variant="primary" icon={FiPlus} onClick={() => openLink(null)} className="shrink-0">Tambah tautan</Btn>
+        <Btn variant="secondary" icon={FiPlus} onClick={() => openSection(null)} className="shrink-0">Tambah header kategori</Btn>
+        <Btn variant="secondary" icon={FiEye} onClick={openPreview} className="shrink-0 lg:hidden">Pratinjau</Btn>
       </div>
 
-      {/* Action Buttons */}
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={openAddLink}
-          className="bg-yellow-400 hover:bg-yellow-300 text-ink-900 font-bold text-xs py-2 px-3.5 rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
-        >
-          <FiPlus /> Tambah Tautan
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setSectionTitle('');
-            setSectionModal({ id: null });
-          }}
-          className="py-2 px-3.5 text-xs font-semibold text-ink-700 bg-white hover:bg-bg border border-line rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
-        >
-          <FiPlus /> Tambah Header Kategori
-        </button>
-        <a
-          href="/links"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="ml-auto py-2 px-3.5 text-xs font-semibold text-ink-700 bg-white hover:bg-bg border border-line rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
-        >
-          <span>Pratinjau Halaman Bio</span>
-          <FiExternalLink />
-        </a>
-      </div>
-
-      {/* Links List */}
-      <div className="space-y-3">
-        {links.map((item, idx) => {
-          if (isHeader(item)) {
-            return (
-              <div
-                key={item.id}
-                className="bg-yellow-50/80 border border-line rounded-xl p-3 flex items-center justify-between"
-              >
-                <div className="flex items-center gap-2">
-                  <span className="text-xs uppercase font-bold tracking-wider text-ink-700 bg-white px-2 py-0.5 rounded-md border border-line">
-                    Kategori
-                  </span>
-                  <h4 className="font-bold text-xs sm:text-sm text-ink-900 font-heading">
-                    {item.title}
-                  </h4>
-                </div>
-
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => move(idx, -1)}
-                    disabled={idx === 0}
-                    className="p-1.5 rounded-lg text-ink-500 hover:text-ink-900 hover:bg-white disabled:opacity-20 transition cursor-pointer"
-                    title="Pindah ke atas"
-                  >
-                    <FiArrowUp size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => move(idx, 1)}
-                    disabled={idx === links.length - 1}
-                    className="p-1.5 rounded-lg text-ink-500 hover:text-ink-900 hover:bg-white disabled:opacity-20 transition cursor-pointer"
-                    title="Pindah ke bawah"
-                  >
-                    <FiArrowDown size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSectionTitle(item.title || '');
-                      setSectionModal({ id: item.id });
-                    }}
-                    className="p-1.5 rounded-lg text-ink-500 hover:text-ink-900 hover:bg-white transition cursor-pointer"
-                    title="Edit kategori"
-                  >
-                    <FiEdit2 size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setToDelete(item)}
-                    className="p-1.5 rounded-lg text-red-600 hover:bg-red-50 transition cursor-pointer"
-                    title="Hapus"
-                  >
-                    <FiTrash2 size={14} />
-                  </button>
-                </div>
-              </div>
+      {loading ? (
+        <div className="space-y-2" aria-busy="true">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-16" />
+          ))}
+        </div>
+      ) : links.length === 0 ? (
+        <EmptyBlock icon={FiLink} title="Belum ada tautan" text='Klik "Tambah tautan" untuk membuat yang pertama.' />
+      ) : (
+        <ul className="space-y-2">
+          {links.map((item, idx) => {
+            const upDown = (
+              <>
+                <IconButton icon={FiArrowUp} label={`Naikkan ${item.title}`} onClick={() => move(idx, -1)} disabled={idx === 0} />
+                <IconButton icon={FiArrowDown} label={`Turunkan ${item.title}`} onClick={() => move(idx, 1)} disabled={idx === links.length - 1} />
+              </>
             );
-          }
 
-          const IconComp = PRESET_ICONS.find((p) => p.id === item.icon)?.Icon || FiLink;
-
-          return (
-            <div
-              key={item.id}
-              className={`bg-white border rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition shadow-xs ${
-                item.isActive === false
-                  ? 'opacity-60 bg-bg border-line'
-                  : item.isHighlighted
-                  ? 'border-yellow-300 ring-2 ring-yellow-400/20'
-                  : 'border-line hover:border-ink-300'
-              }`}
-            >
-              <div className="flex items-center gap-3.5 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-yellow-100 text-yellow-800 border border-yellow-200 flex items-center justify-center shrink-0">
-                  <IconComp size={18} />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <h4 className="font-bold text-xs sm:text-sm text-ink-900 truncate font-heading">
-                      {item.title}
-                    </h4>
-                    {item.badge && (
-                      <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-yellow-100 text-yellow-800 border border-yellow-200 shrink-0">
-                        {item.badge}
-                      </span>
-                    )}
+            if (isHeader(item)) {
+              return (
+                <li key={item.id} className="bg-bg border border-line rounded-xl p-2 pl-4 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-xs uppercase font-bold tracking-wide text-ink-700 bg-white px-2 py-0.5 rounded-md border border-line shrink-0">Kategori</span>
+                    <h4 className="font-bold text-sm text-ink-900 font-heading truncate">{item.title}</h4>
                   </div>
-                  {item.subtitle && (
-                    <p className="text-xs text-ink-500 font-normal truncate mt-0.5">{item.subtitle}</p>
-                  )}
-                  <p className="text-xs text-ink-500 tabular-nums truncate mt-0.5">{item.url}</p>
+                  <div className="flex items-center shrink-0">
+                    {upDown}
+                    <IconButton icon={FiEdit2} label={`Ubah kategori ${item.title}`} onClick={() => openSection(item)} />
+                    <IconButton icon={FiTrash2} label={`Hapus kategori ${item.title}`} tone="danger" onClick={() => handleDelete(item)} />
+                  </div>
+                </li>
+              );
+            }
+
+            const IconComp = PRESET_ICONS.find((p) => p.id === item.icon)?.Icon || FiLink;
+            const inactive = item.isActive === false;
+            return (
+              <li key={item.id} className={`bg-white border rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${inactive ? 'opacity-60 border-line' : item.isHighlighted ? 'border-yellow-400' : 'border-line'}`}>
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="size-10 rounded-lg bg-yellow-100 text-yellow-800 flex items-center justify-center shrink-0">
+                    <IconComp size={18} aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <h4 className="font-bold text-sm text-ink-900 truncate font-heading">{item.title}</h4>
+                      {item.badge && <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-yellow-100 text-yellow-800 border border-yellow-200 shrink-0">{item.badge}</span>}
+                    </div>
+                    {item.subtitle && <p className="text-xs text-ink-500 truncate">{item.subtitle}</p>}
+                    <p className="text-xs text-ink-500 tabular-nums truncate">{item.url}</p>
+                  </div>
                 </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-1.5 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-line">
-                <span className="text-xs font-semibold text-ink-700 bg-bg border border-line px-2.5 py-1 rounded-lg">
-                  {item.clicks || 0} Klik
-                </span>
-
-                <button
-                  type="button"
-                  onClick={() => toggleActive(item.id)}
-                  className={`p-1.5 rounded-lg border transition cursor-pointer ${
-                    item.isActive === false
-                      ? 'bg-yellow-50 text-ink-500 border-line'
-                      : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                  }`}
-                  title={item.isActive === false ? 'Aktifkan' : 'Nonaktifkan'}
-                >
-                  {item.isActive === false ? <FiEyeOff size={15} /> : <FiEye size={15} />}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => move(idx, -1)}
-                  disabled={idx === 0}
-                  className="p-1.5 rounded-lg border border-line text-ink-700 hover:bg-bg disabled:opacity-20 transition cursor-pointer"
-                  title="Pindah ke atas"
-                >
-                  <FiArrowUp size={14} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => move(idx, 1)}
-                  disabled={idx === links.length - 1}
-                  className="p-1.5 rounded-lg border border-line text-ink-700 hover:bg-bg disabled:opacity-20 transition cursor-pointer"
-                  title="Pindah ke bawah"
-                >
-                  <FiArrowDown size={14} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openEditLink(item)}
-                  className="p-1.5 rounded-lg border border-line text-ink-700 hover:bg-bg transition cursor-pointer"
-                  title="Edit link"
-                >
-                  <FiEdit2 size={14} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setToDelete(item)}
-                  className="p-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 transition cursor-pointer"
-                  title="Hapus"
-                >
-                  <FiTrash2 size={14} />
-                </button>
-              </div>
-            </div>
-          );
-        })}
+                <div className="flex items-center justify-end shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-line">
+                  <span className="text-xs font-semibold text-ink-700 bg-bg border border-line px-2.5 py-1 rounded-md mr-1">{item.clicks || 0} klik</span>
+                  <IconButton icon={inactive ? FiEyeOff : FiEye} label={inactive ? `Aktifkan ${item.title}` : `Nonaktifkan ${item.title}`} onClick={() => toggleActive(item.id)} />
+                  {upDown}
+                  <IconButton icon={FiEdit2} label={`Ubah tautan ${item.title}`} onClick={() => openLink(item)} />
+                  <IconButton icon={FiTrash2} label={`Hapus tautan ${item.title}`} tone="danger" onClick={() => handleDelete(item)} />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
       </div>
 
-      {/* Add / Edit Link Modal */}
-      {linkModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-900/40 backdrop-blur-xs">
-          <div className="bg-white border border-line rounded-2xl p-6 w-full max-w-md shadow-xl space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-line">
-              <h3 className="font-bold text-base text-ink-900 font-heading">
-                {linkModal.id ? 'Edit Tautan' : 'Tambah Tautan Baru'}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setLinkModal(null)}
-                className="p-1 rounded-lg hover:bg-yellow-50 text-ink-500 hover:text-ink-700"
-              >
-                <FiX size={18} />
-              </button>
-            </div>
-
-            <form onSubmit={submitLink} className="space-y-3.5 text-xs">
-              <div>
-                <label className="block font-semibold text-ink-700 mb-1">Judul Tautan</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Misal: Booking Jadwal Photobooth"
-                  value={form.title}
-                  onChange={(e) => setForm({ ...form, title: e.target.value })}
-                  className="w-full bg-white border border-line rounded-xl px-3 py-2 text-ink-900 text-xs focus:outline-none focus:ring-2 focus:ring-yellow-400/20 focus:border-yellow-400 transition"
-                />
-              </div>
-
-              <div>
-                <label className="block font-semibold text-ink-700 mb-1">
-                  Sub-judul / Keterangan
-                </label>
-                <input
-                  type="text"
-                  placeholder="Misal: Cek ketersediaan tanggal & reservasi"
-                  value={form.subtitle}
-                  onChange={(e) => setForm({ ...form, subtitle: e.target.value })}
-                  className="w-full bg-white border border-line rounded-xl px-3 py-2 text-ink-900 text-xs focus:outline-none focus:ring-2 focus:ring-yellow-400/20 focus:border-yellow-400 transition"
-                />
-              </div>
-
-              <div>
-                <label className="block font-semibold text-ink-700 mb-1">Target URL</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="https://... atau /#pricelist"
-                  value={form.url}
-                  onChange={(e) => setForm({ ...form, url: e.target.value })}
-                  className="w-full bg-white border border-line rounded-xl px-3 py-2 text-ink-900 text-xs tabular-nums focus:outline-none focus:ring-2 focus:ring-yellow-400/20 focus:border-yellow-400 transition"
-                />
-              </div>
-
-              <div>
-                <label className="block font-semibold text-ink-700 mb-1.5">Ikon Tautan</label>
-                <div className="grid grid-cols-4 gap-2">
-                  {PRESET_ICONS.map(({ id, label, Icon }) => (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => setForm({ ...form, icon: id })}
-                      className={`p-2 rounded-xl border flex flex-col items-center justify-center gap-1 transition cursor-pointer ${
-                        form.icon === id
-                          ? 'bg-yellow-400 text-ink-900 border-yellow-500 font-bold shadow-xs'
-                          : 'bg-white hover:bg-bg text-ink-700 border-line'
-                      }`}
-                    >
-                      <Icon size={16} />
-                      <span className="text-xs">{label}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 pt-1">
-                <div>
-                  <label className="block font-semibold text-ink-700 mb-1">Badge (Opsional)</label>
-                  <input
-                    type="text"
-                    placeholder="Misal: Populer"
-                    value={form.badge}
-                    onChange={(e) => setForm({ ...form, badge: e.target.value })}
-                    className="w-full bg-white border border-line rounded-xl px-3 py-2 text-ink-900 text-xs focus:outline-none focus:ring-2 focus:ring-yellow-400/20 focus:border-yellow-400 transition"
-                  />
-                </div>
-
-                <div className="flex flex-col justify-end">
-                  <label className="flex items-center gap-2 cursor-pointer py-2 font-medium text-ink-700">
-                    <input
-                      type="checkbox"
-                      checked={form.isHighlighted}
-                      onChange={(e) => setForm({ ...form, isHighlighted: e.target.checked })}
-                      className="w-4 h-4 accent-yellow-400 rounded border-ink-300"
-                    />
-                    <span>Sorot Utama</span>
-                  </label>
-                </div>
-              </div>
-
-              <div className="flex gap-2.5 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setLinkModal(null)}
-                  className="flex-1 py-2.5 px-4 text-xs font-semibold text-ink-700 bg-white hover:bg-bg border border-line rounded-xl transition-colors cursor-pointer"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 py-2.5 px-4 text-xs font-bold bg-yellow-400 hover:bg-yellow-300 text-ink-900 rounded-xl shadow-xs transition-colors cursor-pointer"
-                >
-                  Simpan Tautan
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Header Section Modal */}
-      {sectionModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-900/40 backdrop-blur-xs">
-          <div className="bg-white border border-line rounded-2xl p-6 w-full max-w-sm shadow-xl space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-line">
-              <h3 className="font-bold text-base text-ink-900 font-heading">
-                {sectionModal.id ? 'Edit Header Kategori' : 'Tambah Header Kategori'}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setSectionModal(null)}
-                className="p-1 rounded-lg hover:bg-yellow-50 text-ink-500 hover:text-ink-700"
-              >
-                <FiX size={18} />
-              </button>
-            </div>
-
-            <form onSubmit={submitSection} className="space-y-3.5 text-xs">
-              <div>
-                <label className="block font-semibold text-ink-700 mb-1">
-                  Nama Header / Kategori
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Misal: Layanan & Booking"
-                  value={sectionTitle}
-                  onChange={(e) => setSectionTitle(e.target.value)}
-                  className="w-full bg-white border border-line rounded-xl px-3 py-2 text-ink-900 text-xs focus:outline-none focus:ring-2 focus:ring-yellow-400/20 focus:border-yellow-400 transition"
-                />
-              </div>
-
-              <div className="flex gap-2.5 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setSectionModal(null)}
-                  className="flex-1 py-2.5 px-4 text-xs font-semibold text-ink-700 bg-white hover:bg-bg border border-line rounded-xl transition-colors cursor-pointer"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 py-2.5 px-4 text-xs font-bold bg-yellow-400 hover:bg-yellow-300 text-ink-900 rounded-xl shadow-xs transition-colors cursor-pointer"
-                >
-                  Simpan Header
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Profile Settings Modal */}
-      {profileOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-900/40 backdrop-blur-xs">
-          <div className="bg-white border border-line rounded-2xl p-6 w-full max-w-lg shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b border-line">
-              <h3 className="font-bold text-base text-ink-900 font-heading">
-                Pengaturan Profil Bio-Link
-              </h3>
-              <button
-                type="button"
-                onClick={() => setProfileOpen(false)}
-                className="p-1 rounded-lg hover:bg-yellow-50 text-ink-500 hover:text-ink-700"
-              >
-                <FiX size={18} />
-              </button>
-            </div>
-
-            <form onSubmit={saveProfileSettings} className="space-y-3.5 text-xs">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-ink-700 mb-1">Nama Brand</label>
-                  <input
-                    type="text"
-                    required
-                    value={profileDraft.name}
-                    onChange={(e) => setProfileDraft({ ...profileDraft, name: e.target.value })}
-                    className="w-full bg-white border border-line rounded-xl px-3 py-2 text-ink-900 text-xs focus:outline-none focus:ring-2 focus:ring-yellow-400/20 focus:border-yellow-400 transition"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-ink-700 mb-1">Handle</label>
-                  <input
-                    type="text"
-                    required
-                    value={profileDraft.handle}
-                    onChange={(e) => setProfileDraft({ ...profileDraft, handle: e.target.value })}
-                    className="w-full bg-white border border-line rounded-xl px-3 py-2 text-ink-900 text-xs focus:outline-none focus:ring-2 focus:ring-yellow-400/20 focus:border-yellow-400 transition"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-semibold text-ink-700 mb-1">Bio Ringkas</label>
-                <textarea
-                  rows={2}
-                  value={profileDraft.bio}
-                  onChange={(e) => setProfileDraft({ ...profileDraft, bio: e.target.value })}
-                  className="w-full bg-white border border-line rounded-xl px-3 py-2 text-ink-900 text-xs resize-none focus:outline-none focus:ring-2 focus:ring-yellow-400/20 focus:border-yellow-400 transition"
-                />
-              </div>
-
-              <div className="space-y-2 pt-2 border-t border-line">
-                <span className="block font-semibold text-ink-700">Tautan Media Sosial</span>
-                {profileDraft.socials?.map((soc, idx) => (
-                  <div key={soc.platform} className="flex items-center gap-2">
-                    <span className="w-20 text-xs font-semibold text-ink-700 capitalize">
-                      {soc.label || soc.platform}
-                    </span>
-                    <input
-                      type="url"
-                      value={soc.url}
-                      onChange={(e) => {
-                        const updated = [...profileDraft.socials];
-                        updated[idx].url = e.target.value;
-                        setProfileDraft({ ...profileDraft, socials: updated });
-                      }}
-                      placeholder={`URL ${soc.platform}`}
-                      className="flex-1 bg-white border border-line rounded-xl px-3 py-1.5 text-ink-900 text-xs focus:outline-none focus:ring-2 focus:ring-yellow-400/20 focus:border-yellow-400 transition"
-                    />
-                  </div>
-                ))}
-              </div>
-
-              <div className="flex gap-2.5 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setProfileOpen(false)}
-                  className="flex-1 py-2.5 px-4 text-xs font-semibold text-ink-700 bg-white hover:bg-bg border border-line rounded-xl transition-colors cursor-pointer"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 py-2.5 px-4 text-xs font-bold bg-yellow-400 hover:bg-yellow-300 text-ink-900 rounded-xl shadow-xs transition-colors cursor-pointer"
-                >
-                  Simpan Profil
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Delete Confirmation Modal */}
-      {toDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-900/40 backdrop-blur-xs">
-          <div className="bg-white border border-line rounded-2xl p-6 w-full max-w-sm shadow-xl space-y-4 text-center">
-            <div className="w-11 h-11 rounded-xl bg-red-50 border border-red-100 text-red-600 flex items-center justify-center mx-auto">
-              <FiTrash2 size={20} />
-            </div>
-            <div>
-              <h4 className="font-bold text-base text-ink-900 font-heading">Hapus Item Ini?</h4>
-              <p className="text-xs text-ink-500 font-medium mt-1">
-                &ldquo;{toDelete.title}&rdquo; akan dihapus dari daftar bio-link.
-              </p>
-            </div>
-            <div className="flex gap-2.5 pt-2">
-              <button
-                type="button"
-                onClick={() => setToDelete(null)}
-                className="flex-1 py-2.5 px-4 text-xs font-semibold text-ink-700 bg-white hover:bg-bg border border-line rounded-xl transition-colors cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={confirmDelete}
-                className="flex-1 py-2.5 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer"
-              >
-                Hapus
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Pratinjau langsung (layar lebar); layar sempit memakai tombol Pratinjau. */}
+      <aside className="hidden lg:block lg:sticky lg:top-4" aria-label="Pratinjau halaman bio">
+        <p className="text-xs font-bold text-ink-700 tracking-wide mb-2">Pratinjau langsung</p>
+        <BioPreview profile={profile} links={links} className="h-[640px] max-h-[78dvh]" />
+        <p className="text-xs text-ink-500 mt-2">Ikut berubah saat Anda mengedit, termasuk yang belum disimpan.</p>
+      </aside>
+      </div>
     </div>
   );
 }

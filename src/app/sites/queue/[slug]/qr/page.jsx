@@ -35,13 +35,13 @@ export default function KioskQRPage({ params }) {
         <div className="relative w-44 h-12">
           <Image src="/logo.png" alt="Memoribox" fill priority className="object-contain" />
         </div>
-        <span className="text-xs font-extrabold uppercase tracking-widest text-yellow-800 bg-yellow-100 px-3.5 py-1 rounded-full border border-yellow-300">
+        <span className="text-xs font-extrabold uppercase tracking-widest text-yellow-800 bg-yellow-100 px-3.5 py-1 rounded-sm border border-yellow-300">
           Kios Registrasi Antrian
         </span>
       </header>
 
       {/* Center QR Display Card */}
-      <main className="my-auto max-w-sm w-full bg-surface rounded-3xl p-8 border-2 border-yellow-500 shadow-float flex flex-col items-center gap-5">
+      <main className="my-auto max-w-sm w-full bg-surface rounded-sm p-8 border-2 border-yellow-500 shadow-float flex flex-col items-center gap-5">
         <div>
           <h2 className="font-heading font-extrabold text-2xl text-ink-900">
             Scan & Dapatkan Tiket
@@ -52,7 +52,7 @@ export default function KioskQRPage({ params }) {
         </div>
 
         {/* QR Code Container */}
-        <div className="relative w-64 h-64 rounded-2xl overflow-hidden border-2 border-line bg-white p-3 shadow-inner">
+        <div className="relative w-64 h-64 rounded-sm overflow-hidden border-2 border-line bg-white p-3 shadow-inner">
           {qrImageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={qrImageUrl} alt="QR Code untuk mengambil nomor antrean" className="w-full h-full object-contain" />
@@ -64,7 +64,7 @@ export default function KioskQRPage({ params }) {
         </div>
 
         {/* 3 Step Instruction */}
-        <div className="w-full flex items-center justify-between text-[11px] font-bold text-ink-700 bg-yellow-50 p-3 rounded-xl border border-yellow-200">
+        <div className="w-full flex items-center justify-between text-xs font-bold text-ink-700 bg-yellow-50 p-3 rounded-sm border border-yellow-200">
           <div className="flex items-center gap-1.5">
             <FiCamera className="text-yellow-700 text-sm" />
             <span>1. Buka Kamera</span>

@@ -5,7 +5,7 @@ import React from 'react';
 export function Skeleton({ className = '', rounded = 'rounded-xl' }) {
   return (
     <div
-      className={`bg-yellow-100/70 animate-pulse ${rounded} ${className}`}
+      className={`skeleton ${rounded} ${className}`}
       aria-hidden="true"
     />
   );

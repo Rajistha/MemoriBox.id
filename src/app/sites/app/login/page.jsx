@@ -45,7 +45,8 @@ export default function LoginPage() {
   // Tujuan setelah login: ?next= (hanya jalur internal), jika tidak ada ke beranda panel sesuai ranah.
   const destination = () => {
     const next = new URLSearchParams(window.location.search).get('next');
-    if (next && next.startsWith('/') && !next.startsWith('//') && !next.includes('/login')) return next;
+    // Hanya jalur internal. Backslash ("/\host") dan karakter kontrol ditolak karena browser menganggapnya alamat luar.
+    if (next && next.startsWith('/') && !next.startsWith('//') && !next.includes('\\') && !/[\u0000-\u001f]/.test(next) && !next.includes('/login')) return next;
     return isLocalHost() ? '/admin' : '/';
   };
 

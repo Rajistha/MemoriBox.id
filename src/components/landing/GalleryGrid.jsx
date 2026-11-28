@@ -17,7 +17,7 @@ export function GalleryGrid({ gallery = [] }) {
 
   if (gallery.length === 0) {
     return (
-      <p className="rounded-2xl border border-dashed border-ink-300 bg-surface px-5 py-10 text-center text-sm text-ink-700">
+      <p className="rounded-sm border border-dashed border-ink-300 bg-surface px-5 py-10 text-center text-sm text-ink-700">
         Belum ada foto di galeri.
       </p>
     );
@@ -42,7 +42,7 @@ export function GalleryGrid({ gallery = [] }) {
             <button
               type="button"
               onClick={() => setViewing(i)}
-              className="relative block w-full aspect-2/3 overflow-hidden rounded-2xl border border-line bg-gray-100 group"
+              className="relative block w-full aspect-2/3 overflow-hidden rounded-sm border border-line bg-gray-100 group"
               aria-label={`Perbesar foto ${item.title || labelOf(item.category)}`}
             >
               <Image
@@ -63,7 +63,7 @@ export function GalleryGrid({ gallery = [] }) {
           <button
             type="button"
             onClick={() => setVisible((v) => v + PAGE)}
-            className="h-12 px-8 rounded-full border border-ink-300 text-ink-900 font-bold text-sm hover:bg-yellow-500 hover:border-yellow-500 transition-colors"
+            className="h-12 px-8 rounded-sm border border-ink-300 text-ink-900 font-bold text-sm hover:bg-yellow-400 hover:border-yellow-400 active:bg-yellow-600 btn-fx"
           >
             Muat lebih banyak
           </button>

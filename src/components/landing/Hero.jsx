@@ -9,25 +9,25 @@ const MIN_PER_HALF = 8;
 /** Strip foto dari maskot Memoribox: grafik buatan sendiri, dipakai selama galeri dan logo belum diisi. */
 function PhotoStrip({ className = '' }) {
   return (
-    <div className={`bg-white rounded-2xl p-2.5 sm:p-3 shadow-float border border-line ${className}`} aria-hidden="true">
+    <div className={`bg-white rounded-sm p-2.5 sm:p-3 shadow-card border border-line ${className}`} aria-hidden="true">
       <div className="space-y-2 sm:space-y-2.5">
         {[0, 1, 2].map((i) => (
-          <div key={i} className="relative aspect-4/3 rounded-lg overflow-hidden bg-yellow-500">
+          <div key={i} className="relative aspect-4/3 rounded-xs overflow-hidden bg-yellow-500">
             <Image src="/icon.png" alt="" fill sizes="160px" className={`object-contain p-1 ${i === 1 ? 'scale-110' : ''}`} />
           </div>
         ))}
       </div>
-      <p className="mt-2.5 text-center text-[10px] font-extrabold tracking-[0.2em] text-ink-900">MEMORIBOX.ID</p>
+      <p className="mt-2.5 text-center text-xs font-extrabold tracking-[0.2em] text-ink-900">MEMORIBOX.ID</p>
     </div>
   );
 }
 
 function MascotHero() {
   return (
-    <div className="relative rounded-4xl bg-yellow-500 h-88 sm:h-120 lg:h-136 overflow-hidden flex items-center justify-center gap-4 sm:gap-6">
-      <PhotoStrip className="anim-float w-28 sm:w-36 -rotate-6 mt-10" />
-      <PhotoStrip className="anim-float w-32 sm:w-44 z-10 [animation-delay:-2s]" />
-      <PhotoStrip className="anim-float w-28 sm:w-36 rotate-6 mb-10 [animation-delay:-4s]" />
+    <div className="relative rounded-sm bg-yellow-500 h-88 sm:h-120 lg:h-136 overflow-hidden flex items-center justify-center gap-4 sm:gap-6">
+      <PhotoStrip className="anim-float hover-wiggle w-28 sm:w-36 -rotate-6 mt-10" />
+      <PhotoStrip className="anim-float hover-wiggle w-32 sm:w-44 z-10 [animation-delay:-2s]" />
+      <PhotoStrip className="anim-float hover-wiggle w-28 sm:w-36 rotate-6 mb-10 [animation-delay:-4s]" />
     </div>
   );
 }
@@ -46,13 +46,13 @@ function interleave(photos, logos) {
 function Tile({ item }) {
   if (item.kind === 'photo') {
     return (
-      <div className="relative h-full aspect-2/3 rounded-xl overflow-hidden bg-gray-100 shrink-0">
+      <div className="relative h-full aspect-2/3 rounded-xs overflow-hidden bg-gray-100 shrink-0">
         <Image src={item.url} alt={item.alt || 'Hasil foto photobooth Memoribox'} fill sizes="160px" className="object-cover" />
       </div>
     );
   }
   return (
-    <div className="relative h-full aspect-square rounded-xl bg-white border border-line shrink-0">
+    <div className="relative h-full aspect-square rounded-xs shrink-0">
       <Image src={item.logo_url} alt={item.client_name || 'Logo klien'} fill sizes="160px" className="object-contain p-3" />
     </div>
   );
@@ -75,10 +75,7 @@ function MosaicHero({ photos, logos }) {
   });
 
   return (
-    <div
-      className="rounded-4xl bg-white border border-line shadow-float p-3 sm:p-4 overflow-hidden space-y-3 sm:space-y-4"
-      style={{ maskImage: 'linear-gradient(to right, transparent, black 6%, black 94%, transparent)' }}
-    >
+    <div className="relative rounded-sm bg-white py-3 sm:py-4 overflow-hidden space-y-3 sm:space-y-4">
       {rows.map((seq, r) => seq.length > 0 && (
         <div key={r} className="marquee overflow-hidden h-36 sm:h-44">
           <div
@@ -95,6 +92,9 @@ function MosaicHero({ photos, logos }) {
           </div>
         </div>
       ))}
+      {/* Pudar putih di tepi kiri dan kanan agar kartu tidak terlihat terpotong */}
+      <div className="pointer-events-none absolute inset-y-0 left-0 w-14 sm:w-36 bg-linear-to-r from-white from-15% via-white/80 to-transparent" aria-hidden="true" />
+      <div className="pointer-events-none absolute inset-y-0 right-0 w-14 sm:w-36 bg-linear-to-l from-white from-15% via-white/80 to-transparent" aria-hidden="true" />
     </div>
   );
 }
@@ -134,21 +134,21 @@ export function Hero({
               </>
             )}
           </p>
-          <h1 style={{ animationDelay: '90ms' }} className="anim-rise mt-4 font-heading font-extrabold text-ink-900 tracking-tight leading-[1.1] text-4xl sm:text-5xl">
+          <h1 style={{ animationDelay: '90ms' }} className="anim-pop mt-4 font-heading font-extrabold text-ink-900 tracking-tight leading-[1.1] text-4xl sm:text-5xl">
             Photobooth profesional untuk setiap acara Anda.
           </h1>
           <p style={{ animationDelay: '180ms' }} className="anim-rise mt-5 text-lg text-ink-700 leading-relaxed">Cetak instan di lokasi, foto digital via QR.</p>
 
-          <div style={{ animationDelay: '270ms' }} className="anim-rise mt-8 flex flex-wrap gap-3">
+          <div style={{ animationDelay: '270ms' }} className="anim-pop mt-8 flex flex-wrap gap-3">
             <Link
               href="/#paket"
-              className="inline-flex items-center justify-center gap-2 h-12 px-7 rounded-full bg-yellow-500 text-ink-900 font-bold text-sm hover:bg-yellow-600 transition-colors"
+              className="group inline-flex items-center justify-center gap-2 h-12 px-7 rounded-sm bg-yellow-500 text-ink-900 font-bold text-sm hover:bg-yellow-400 active:bg-yellow-600 btn-fx"
             >
-              Lihat Paket <FiArrowRight />
+              Lihat Paket <FiArrowRight className="transition-transform group-hover:translate-x-1" />
             </Link>
             <Link
               href="/jadwal"
-              className="inline-flex items-center justify-center h-12 px-7 rounded-full border border-ink-300 text-ink-900 font-bold text-sm hover:bg-gray-50 transition-colors"
+              className="inline-flex items-center justify-center h-12 px-7 rounded-sm border border-ink-300 text-ink-900 font-bold text-sm hover:bg-yellow-50 hover:border-ink-900 active:bg-yellow-100 btn-fx"
             >
               Cek Jadwal
             </Link>

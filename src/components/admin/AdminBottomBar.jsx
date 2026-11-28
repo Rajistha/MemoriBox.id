@@ -14,22 +14,40 @@ import {
   FiStar,
   FiAward,
   FiHardDrive,
+  FiArrowLeft,
+  FiBarChart2,
+  FiGrid,
+  FiList,
+  FiTrendingUp,
 } from 'react-icons/fi';
-import { ADMIN_MENU_ITEMS } from './AdminSidebar';
+import { ADMIN_MENU_ITEMS, PHOTOBOX_ITEMS, isPhotoboxTab } from './AdminSidebar';
 
 export function AdminBottomBar({ activeTab, onSelectTab }) {
   const [sheetOpen, setSheetOpen] = useState(false);
 
-  const mainTabs = [
-    { id: 'dashboard', label: 'Dashboard', icon: FiHome },
-    { id: 'schedule', label: 'Jadwal', icon: FiCalendar },
-    { id: 'finance_invoice', label: 'Invoice', icon: FiFileText },
-    { id: 'finance', label: 'Kas', icon: FiDollarSign },
-  ];
+  // Di area Photobox bilah bawah memuat menu Photobox; menu lain ada di "Lainnya" beserta jalan kembali ke panel.
+  const inPhotobox = isPhotoboxTab(activeTab);
 
-  const otherItems = ADMIN_MENU_ITEMS.filter(
-    (item) => !mainTabs.some((m) => m.id === item.id)
-  );
+  const mainTabs = inPhotobox
+    ? [
+        { id: 'photobox', label: 'Ringkasan', icon: FiBarChart2 },
+        { id: 'cabang', label: 'Cabang', icon: FiGrid },
+        { id: 'transaksi', label: 'Transaksi', icon: FiList },
+        { id: 'laporan', label: 'Laporan', icon: FiTrendingUp },
+      ]
+    : [
+        { id: 'dashboard', label: 'Dashboard', icon: FiHome },
+        { id: 'schedule', label: 'Jadwal', icon: FiCalendar },
+        { id: 'finance_invoice', label: 'Invoice', icon: FiFileText },
+        { id: 'finance', label: 'Kas', icon: FiDollarSign },
+      ];
+
+  const otherItems = inPhotobox
+    ? [
+        ...PHOTOBOX_ITEMS.filter((item) => !mainTabs.some((m) => m.id === item.id)),
+        { id: 'dashboard', label: 'Panel utama', icon: FiArrowLeft },
+      ]
+    : ADMIN_MENU_ITEMS.filter((item) => !mainTabs.some((m) => m.id === item.id));
 
   return (
     <>

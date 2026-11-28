@@ -1,14 +1,15 @@
 'use client';
 
 import React, { useState, use } from 'react';
-import toast, { Toaster } from 'react-hot-toast';
+import toast from 'react-hot-toast';
+import ThemedToaster from '@/components/ui/ThemedToaster';
 import { FiExternalLink, FiShare2, FiCopy, FiGrid } from 'react-icons/fi';
 import { formatDate, queueDisplayUrl, queueQrUrl, queueGuestUrl, tokenFromSlug } from '@/lib/appUrls';
 import Modal from '@/components/ui/Modal';
 import QueueConsole from '@/components/queue/QueueConsole';
 
 const headerBtn =
-  'shrink-0 inline-flex items-center gap-1.5 min-h-11 px-3 rounded-xl border border-line bg-white hover:bg-bg text-xs font-bold text-ink-700 cursor-pointer shadow-2xs';
+  'shrink-0 inline-flex items-center gap-1.5 min-h-11 px-3 rounded-sm border border-line bg-white hover:bg-bg text-xs font-bold text-ink-700 cursor-pointer shadow-2xs';
 
 export default function QueueCrewPage({ params }) {
   const unwrappedParams = use(params);
@@ -24,7 +25,7 @@ export default function QueueCrewPage({ params }) {
   return (
     <div className="min-h-screen bg-bg text-ink-900 font-sans">
       <title>Kru Antrean - MemoriBox.id</title>
-      <Toaster position="top-center" />
+      <ThemedToaster />
 
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-xs border-b border-line">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
@@ -70,7 +71,7 @@ export default function QueueCrewPage({ params }) {
             <button
               type="button"
               onClick={() => setShareOpen(false)}
-              className="min-h-11 px-4 rounded-xl border border-line text-ink-700 text-xs font-bold hover:bg-bg cursor-pointer"
+              className="min-h-11 px-4 rounded-sm border border-line text-ink-700 text-xs font-bold hover:bg-bg cursor-pointer"
             >
               Tutup
             </button>
@@ -82,21 +83,21 @@ export default function QueueCrewPage({ params }) {
                 href={displayUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="p-4 rounded-2xl border border-line hover:border-yellow-500 bg-white hover:bg-yellow-50 transition-all flex flex-col items-center text-center gap-2"
+                className="p-4 rounded-sm border border-line hover:border-yellow-500 bg-white hover:bg-yellow-50 transition-all flex flex-col items-center text-center gap-2"
               >
                 <FiExternalLink size={20} className="text-yellow-800" />
                 <span className="text-xs font-bold text-ink-900">Buka Layar TV</span>
-                <span className="text-[11px] text-ink-500">Papan nomor + QR untuk TV booth</span>
+                <span className="text-xs text-ink-500">Papan nomor + QR untuk TV booth</span>
               </a>
               <a
                 href={qrPageUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="p-4 rounded-2xl border border-line hover:border-yellow-500 bg-white hover:bg-yellow-50 transition-all flex flex-col items-center text-center gap-2"
+                className="p-4 rounded-sm border border-line hover:border-yellow-500 bg-white hover:bg-yellow-50 transition-all flex flex-col items-center text-center gap-2"
               >
                 <FiGrid size={20} className="text-yellow-800" />
                 <span className="text-xs font-bold text-ink-900">Halaman QR Tamu</span>
-                <span className="text-[11px] text-ink-500">Kios tablet meja booth</span>
+                <span className="text-xs text-ink-500">Kios tablet meja booth</span>
               </a>
             </div>
             <div className="pt-2 border-t border-line flex items-center justify-between gap-3">
@@ -111,7 +112,7 @@ export default function QueueCrewPage({ params }) {
                     toast.error('Gagal menyalin link');
                   }
                 }}
-                className="shrink-0 inline-flex items-center gap-1.5 min-h-11 px-3 rounded-xl bg-yellow-500 hover:bg-yellow-400 text-ink-900 text-xs font-bold cursor-pointer"
+                className="shrink-0 inline-flex items-center gap-1.5 min-h-11 px-3 rounded-sm bg-yellow-500 hover:bg-yellow-400 text-ink-900 text-xs font-bold cursor-pointer"
               >
                 <FiCopy size={13} /> Salin link
               </button>

@@ -278,13 +278,13 @@ export default function QueueConsole({ token, onEvent, onSessionsChanged }) {
 
   if (invalid) {
     return (
-      <div className="bg-white border border-line rounded-2xl p-10 text-center">
+      <div className="bg-white border border-line rounded-sm p-10 text-center">
         <h2 className="font-heading font-extrabold text-lg text-ink-900">Tautan kru tidak valid</h2>
         <p className="text-xs text-ink-500 mt-1">Token kru tidak ditemukan atau belum terdaftar di sistem.</p>
         <button
           type="button"
           onClick={refresh}
-          className="mt-4 min-h-11 px-4 rounded-xl border border-line bg-white text-xs font-bold text-ink-700 hover:bg-bg cursor-pointer"
+          className="mt-4 min-h-11 px-4 rounded-sm border border-line bg-white text-xs font-bold text-ink-700 hover:bg-bg cursor-pointer"
         >
           Coba lagi
         </button>
@@ -295,8 +295,8 @@ export default function QueueConsole({ token, onEvent, onSessionsChanged }) {
   if (loading && !event) {
     return (
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4" aria-busy="true">
-        <div className="lg:col-span-3 h-64 rounded-3xl bg-white border border-line animate-pulse" />
-        <div className="lg:col-span-2 h-64 rounded-3xl bg-white border border-line animate-pulse" />
+        <div className="lg:col-span-3 h-64 rounded-sm bg-white border border-line animate-pulse" />
+        <div className="lg:col-span-2 h-64 rounded-sm bg-white border border-line animate-pulse" />
       </div>
     );
   }
@@ -304,7 +304,7 @@ export default function QueueConsole({ token, onEvent, onSessionsChanged }) {
   return (
     <div className="space-y-4 sm:space-y-6">
       <div
-        className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-2 ${
+        className={`flex items-center justify-between gap-3 rounded-sm border px-4 py-2 ${
           queueOpen ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'
         }`}
       >
@@ -321,7 +321,7 @@ export default function QueueConsole({ token, onEvent, onSessionsChanged }) {
           type="button"
           onClick={toggleOpen}
           disabled={busy}
-          className="shrink-0 min-h-11 px-4 rounded-xl border border-line bg-white hover:bg-bg disabled:opacity-60 text-xs font-bold text-ink-900 cursor-pointer"
+          className="shrink-0 min-h-11 px-4 rounded-sm border border-line bg-white hover:bg-bg disabled:opacity-60 text-xs font-bold text-ink-900 cursor-pointer"
         >
           {queueOpen ? 'Tutup Antrean' : 'Buka Antrean'}
         </button>
@@ -329,11 +329,11 @@ export default function QueueConsole({ token, onEvent, onSessionsChanged }) {
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
         {/* Sedang dilayani */}
-        <section className="bg-white rounded-3xl border border-line p-5 sm:p-6 shadow-2xs lg:col-span-3" aria-live="polite">
+        <section className="bg-white rounded-sm border border-line p-5 sm:p-6 shadow-2xs lg:col-span-3" aria-live="polite">
           <div className="flex items-center justify-between gap-3 mb-4">
             <h2 className="text-xs font-bold uppercase tracking-wider text-ink-500">Sedang Dilayani</h2>
             {active && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+              <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-sm text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 <span>{statusMeta(active.status).label}</span>
               </span>
@@ -352,12 +352,12 @@ export default function QueueConsole({ token, onEvent, onSessionsChanged }) {
                 {(() => {
                   const price = priceOf(active);
                   return (
-                    <div className="rounded-2xl bg-yellow-50 border border-yellow-200 px-3 py-2 text-right min-w-[7.5rem]">
-                      <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-500">Total bayar</p>
+                    <div className="rounded-sm bg-yellow-50 border border-yellow-200 px-3 py-2 text-right min-w-[7.5rem]">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-ink-500">Total bayar</p>
                       <p className="text-xl sm:text-2xl font-black tabular-nums text-ink-900 leading-tight">
                         {formatRp(price.total)}
                       </p>
-                      <p className="text-[10px] text-ink-500 leading-tight mt-0.5 tabular-nums">
+                      <p className="text-xs text-ink-500 leading-tight mt-0.5 tabular-nums">
                         {percentMode ? 'Sesi ' : ''}
                         {formatRp(price.base)}
                         {price.prints > 0 && ` + ${price.prints}×${formatRp(price.printPrice).replace('Rp ', '')}`}
@@ -369,7 +369,7 @@ export default function QueueConsole({ token, onEvent, onSessionsChanged }) {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {!percentMode && (
-                  <div className="grid grid-cols-2 gap-1 rounded-2xl border border-line p-1 bg-bg" role="group" aria-label="Voucher">
+                  <div className="grid grid-cols-2 gap-1 rounded-sm border border-line p-1 bg-bg" role="group" aria-label="Voucher">
                     {[
                       { v: false, label: 'Pakai Voucher' },
                       { v: true, label: 'Tanpa Voucher' },
@@ -379,7 +379,7 @@ export default function QueueConsole({ token, onEvent, onSessionsChanged }) {
                         type="button"
                         onClick={() => setNoVoucher(active, o.v)}
                         aria-pressed={!!active.no_voucher === o.v}
-                        className={`rounded-xl min-h-11 px-2 text-xs font-bold transition-colors cursor-pointer ${
+                        className={`rounded-sm min-h-11 px-2 text-xs font-bold transition-colors cursor-pointer ${
                           !!active.no_voucher === o.v
                             ? 'bg-yellow-500 text-ink-900 shadow-2xs'
                             : 'text-ink-700 hover:bg-yellow-50'
@@ -390,7 +390,7 @@ export default function QueueConsole({ token, onEvent, onSessionsChanged }) {
                     ))}
                   </div>
                 )}
-                <div className="flex items-center justify-between gap-2 rounded-2xl border border-line pl-3 pr-1 py-1 bg-bg">
+                <div className="flex items-center justify-between gap-2 rounded-sm border border-line pl-3 pr-1 py-1 bg-bg">
                   <span className="text-xs text-ink-700 font-medium">Print Tambahan</span>
                   <div className="flex items-center gap-1">
                     <button
@@ -398,7 +398,7 @@ export default function QueueConsole({ token, onEvent, onSessionsChanged }) {
                       onClick={() => changePrints(active, -1)}
                       disabled={!active.prints}
                       aria-label="Kurangi print"
-                      className="size-11 rounded-xl bg-white border border-line font-bold hover:bg-yellow-50 disabled:opacity-40 cursor-pointer flex items-center justify-center"
+                      className="size-11 rounded-sm bg-white border border-line font-bold hover:bg-yellow-50 disabled:opacity-40 cursor-pointer flex items-center justify-center"
                     >
                       −
                     </button>
@@ -407,7 +407,7 @@ export default function QueueConsole({ token, onEvent, onSessionsChanged }) {
                       type="button"
                       onClick={() => changePrints(active, 1)}
                       aria-label="Tambah print"
-                      className="size-11 rounded-xl bg-white border border-line font-bold hover:bg-yellow-50 cursor-pointer flex items-center justify-center"
+                      className="size-11 rounded-sm bg-white border border-line font-bold hover:bg-yellow-50 cursor-pointer flex items-center justify-center"
                     >
                       +
                     </button>
@@ -420,7 +420,7 @@ export default function QueueConsole({ token, onEvent, onSessionsChanged }) {
                   type="button"
                   onClick={() => complete(active)}
                   disabled={busy}
-                  className="w-full min-h-12 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-heading font-extrabold text-sm shadow-sm flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                  className="w-full min-h-12 px-4 rounded-sm bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-heading font-extrabold text-sm shadow-sm flex items-center justify-center gap-2 cursor-pointer transition-colors"
                 >
                   <FiCheck size={18} />
                   <span>Selesai Foto &amp; Catat</span>
@@ -430,7 +430,7 @@ export default function QueueConsole({ token, onEvent, onSessionsChanged }) {
                   type="button"
                   onClick={() => startServing(active)}
                   disabled={busy}
-                  className="w-full min-h-12 px-4 rounded-2xl bg-yellow-500 hover:bg-yellow-400 disabled:opacity-60 text-ink-900 font-heading font-extrabold text-sm shadow-sm flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                  className="w-full min-h-12 px-4 rounded-sm bg-yellow-500 hover:bg-yellow-400 disabled:opacity-60 text-ink-900 font-heading font-extrabold text-sm shadow-sm flex items-center justify-center gap-2 cursor-pointer transition-colors"
                 >
                   <FiCamera size={18} />
                   <span>Mulai Foto</span>
@@ -443,7 +443,7 @@ export default function QueueConsole({ token, onEvent, onSessionsChanged }) {
                     type="button"
                     onClick={() => recall(active)}
                     disabled={busy}
-                    className="min-h-11 px-3 rounded-xl border border-line hover:bg-bg disabled:opacity-60 text-xs font-bold text-ink-700 flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="min-h-11 px-3 rounded-sm border border-line hover:bg-bg disabled:opacity-60 text-xs font-bold text-ink-700 flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <FiVolume2 size={14} />
                     <span>Panggil Ulang</span>
@@ -453,7 +453,7 @@ export default function QueueConsole({ token, onEvent, onSessionsChanged }) {
                   type="button"
                   onClick={() => skip(active)}
                   disabled={busy}
-                  className="min-h-11 px-3 rounded-xl border border-line hover:bg-bg disabled:opacity-60 text-xs font-bold text-ink-700 flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="min-h-11 px-3 rounded-sm border border-line hover:bg-bg disabled:opacity-60 text-xs font-bold text-ink-700 flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <FiSkipForward size={14} />
                   <span>Lewati</span>
@@ -479,17 +479,17 @@ export default function QueueConsole({ token, onEvent, onSessionsChanged }) {
         </section>
 
         {/* Berikutnya */}
-        <section className="bg-white rounded-3xl border border-line p-5 sm:p-6 shadow-2xs lg:col-span-2 flex flex-col justify-between">
+        <section className="bg-white rounded-sm border border-line p-5 sm:p-6 shadow-2xs lg:col-span-2 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between gap-3 mb-4">
               <h2 className="text-xs font-bold uppercase tracking-wider text-ink-500">Berikutnya</h2>
-              <span className="text-xs font-bold tabular-nums text-ink-700 bg-bg px-2.5 py-0.5 rounded-full border border-line">
+              <span className="text-xs font-bold tabular-nums text-ink-700 bg-bg px-2.5 py-0.5 rounded-sm border border-line">
                 {waiting.length} menunggu
               </span>
             </div>
 
             {waiting[0] ? (
-              <div className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-bg border border-line mb-4">
+              <div className="flex items-center justify-between gap-3 p-3.5 rounded-sm bg-bg border border-line mb-4">
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-ink-700">Nomor Giliran Selanjutnya</p>
                   <p className="text-xs text-ink-500 mt-0.5">Siap dipanggil ke booth</p>
@@ -506,7 +506,7 @@ export default function QueueConsole({ token, onEvent, onSessionsChanged }) {
               type="button"
               onClick={requestCallNext}
               disabled={busy || waiting.length === 0}
-              className="w-full min-h-12 px-4 rounded-2xl bg-yellow-500 hover:bg-yellow-400 disabled:opacity-50 text-ink-900 font-heading font-extrabold text-sm shadow-sm flex items-center justify-center gap-2 cursor-pointer transition-colors"
+              className="w-full min-h-12 px-4 rounded-sm bg-yellow-500 hover:bg-yellow-400 disabled:opacity-50 text-ink-900 font-heading font-extrabold text-sm shadow-sm flex items-center justify-center gap-2 cursor-pointer transition-colors"
             >
               <FiPlay size={16} />
               <span>Panggil Berikutnya</span>
@@ -525,7 +525,7 @@ export default function QueueConsole({ token, onEvent, onSessionsChanged }) {
       </div>
 
       {/* Daftar antrean */}
-      <section className="bg-white rounded-3xl border border-line shadow-2xs overflow-hidden">
+      <section className="bg-white rounded-sm border border-line shadow-2xs overflow-hidden">
         <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line">
           <div className="flex gap-1.5 overflow-x-auto" role="tablist" aria-label="Filter antrean">
             {TABS.map((t) => {
@@ -538,7 +538,7 @@ export default function QueueConsole({ token, onEvent, onSessionsChanged }) {
                   role="tab"
                   aria-selected={tab === t.id}
                   onClick={() => setTab(t.id)}
-                  className={`shrink-0 min-h-11 px-3.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                  className={`shrink-0 min-h-11 px-3.5 rounded-sm text-xs font-bold transition-colors cursor-pointer ${
                     tab === t.id ? 'bg-yellow-500 text-ink-900 shadow-2xs' : 'text-ink-700 hover:bg-yellow-50'
                   }`}
                 >
@@ -557,13 +557,13 @@ export default function QueueConsole({ token, onEvent, onSessionsChanged }) {
                 placeholder="Cari nomor..."
                 value={queueSearch}
                 onChange={(e) => setQueueSearch(e.target.value)}
-                className="w-full min-h-11 pl-9 pr-3 rounded-xl border border-line text-xs focus:outline-hidden focus:border-yellow-500"
+                className="w-full min-h-11 pl-9 pr-3 rounded-sm border border-line text-xs focus:outline-hidden focus:border-yellow-500"
               />
             </div>
             <button
               type="button"
               onClick={() => refresh()}
-              className="shrink-0 size-11 flex items-center justify-center rounded-xl border border-line hover:bg-bg text-ink-700 cursor-pointer"
+              className="shrink-0 size-11 flex items-center justify-center rounded-sm border border-line hover:bg-bg text-ink-700 cursor-pointer"
               aria-label="Muat ulang"
             >
               <FiRefreshCw size={14} className={busy ? 'animate-spin' : ''} />
@@ -571,7 +571,7 @@ export default function QueueConsole({ token, onEvent, onSessionsChanged }) {
             <button
               type="button"
               onClick={() => setAddOpen(true)}
-              className="shrink-0 min-h-11 inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-yellow-500 hover:bg-yellow-400 text-ink-900 text-xs font-bold cursor-pointer shadow-2xs"
+              className="shrink-0 min-h-11 inline-flex items-center gap-1.5 px-3.5 rounded-sm bg-yellow-500 hover:bg-yellow-400 text-ink-900 text-xs font-bold cursor-pointer shadow-2xs"
             >
               <FiPlus size={14} />
               <span>Tambah</span>
@@ -602,7 +602,7 @@ export default function QueueConsole({ token, onEvent, onSessionsChanged }) {
 
                   <div className="flex items-center gap-1.5 shrink-0">
                     <span
-                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                      className={`px-2.5 py-0.5 rounded-sm text-xs font-bold ${
                         meta.tone === 'live'
                           ? 'bg-emerald-100 text-emerald-800'
                           : meta.tone === 'warn'
@@ -617,7 +617,7 @@ export default function QueueConsole({ token, onEvent, onSessionsChanged }) {
                         type="button"
                         onClick={() => requeue(item)}
                         disabled={busy}
-                        className="size-11 flex items-center justify-center rounded-xl border border-line text-ink-700 hover:bg-bg cursor-pointer"
+                        className="size-11 flex items-center justify-center rounded-sm border border-line text-ink-700 hover:bg-bg cursor-pointer"
                         aria-label={`Kembalikan ${item.queue_number} ke antrean`}
                       >
                         <FiRotateCcw size={14} />
@@ -626,7 +626,7 @@ export default function QueueConsole({ token, onEvent, onSessionsChanged }) {
                     <button
                       type="button"
                       onClick={() => setToDelete(item)}
-                      className="size-11 flex items-center justify-center rounded-xl text-ink-500 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                      className="size-11 flex items-center justify-center rounded-sm text-ink-500 hover:text-red-600 hover:bg-red-50 cursor-pointer"
                       aria-label={`Hapus ${item.queue_number}`}
                     >
                       <FiTrash2 size={14} />
@@ -653,7 +653,7 @@ export default function QueueConsole({ token, onEvent, onSessionsChanged }) {
                   setNextChoiceOpen(false);
                   callNext('skip');
                 }}
-                className="min-h-11 px-4 rounded-xl border border-line text-ink-700 text-xs font-bold hover:bg-bg cursor-pointer"
+                className="min-h-11 px-4 rounded-sm border border-line text-ink-700 text-xs font-bold hover:bg-bg cursor-pointer"
               >
                 Tidak Datang (Lewati)
               </button>
@@ -664,7 +664,7 @@ export default function QueueConsole({ token, onEvent, onSessionsChanged }) {
                   setNextChoiceOpen(false);
                   callNext('complete');
                 }}
-                className="min-h-11 px-4 rounded-xl bg-yellow-500 hover:bg-yellow-400 text-ink-900 text-xs font-bold cursor-pointer"
+                className="min-h-11 px-4 rounded-sm bg-yellow-500 hover:bg-yellow-400 text-ink-900 text-xs font-bold cursor-pointer"
               >
                 {active.status === 'serving' ? 'Selesai & Lanjut' : 'Sudah Difoto & Lanjut'}
               </button>
@@ -684,7 +684,7 @@ export default function QueueConsole({ token, onEvent, onSessionsChanged }) {
               type="button"
               disabled={addingGuest}
               onClick={handleAddManual}
-              className="w-full min-h-11 px-4 rounded-xl bg-yellow-500 hover:bg-yellow-400 disabled:opacity-60 text-ink-900 text-xs font-bold cursor-pointer shadow-sm"
+              className="w-full min-h-11 px-4 rounded-sm bg-yellow-500 hover:bg-yellow-400 disabled:opacity-60 text-ink-900 text-xs font-bold cursor-pointer shadow-sm"
             >
               {addingGuest ? 'Menerbitkan...' : `Terbitkan Nomor ${nextNumber(queues)}`}
             </button>
@@ -703,7 +703,7 @@ export default function QueueConsole({ token, onEvent, onSessionsChanged }) {
               <button
                 type="button"
                 onClick={() => setToDelete(null)}
-                className="min-h-11 px-4 rounded-xl border border-line text-ink-700 text-xs font-bold hover:bg-bg cursor-pointer"
+                className="min-h-11 px-4 rounded-sm border border-line text-ink-700 text-xs font-bold hover:bg-bg cursor-pointer"
               >
                 Batal
               </button>
@@ -714,7 +714,7 @@ export default function QueueConsole({ token, onEvent, onSessionsChanged }) {
                   setToDelete(null);
                   remove(item);
                 }}
-                className="min-h-11 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer"
+                className="min-h-11 px-4 rounded-sm bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer"
               >
                 Hapus
               </button>

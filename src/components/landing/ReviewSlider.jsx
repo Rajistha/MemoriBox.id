@@ -16,21 +16,18 @@ export function ReviewSlider({ reviews = [] }) {
   const duration = Math.max(40, half.length * 9);
 
   return (
-    <section id="ulasan" className="py-16 md:py-24 bg-gray-50 border-y border-line">
+    <section id="ulasan" className="py-14 md:py-20 bg-gray-50 border-y border-line cv-auto">
       <div className="max-w-6xl mx-auto px-4 sm:px-6">
         <SectionHeader eyebrow="Ulasan" title="Kata klien yang sudah menggunakan layanan kami." />
       </div>
 
-      <div
-        className="marquee overflow-hidden mt-10"
-        style={{ maskImage: 'linear-gradient(to right, transparent, black 5%, black 95%, transparent)' }}
-      >
+      <div className="marquee relative overflow-hidden mt-10">
         <div className="marquee-track items-stretch" style={{ '--marquee-duration': `${duration}s` }}>
           {[0, 1].map((copy) => (
             <ul key={copy} className="flex shrink-0 items-stretch" aria-hidden={copy === 1}>
               {half.map((r, i) => (
                 <li key={`${copy}-${r.id}-${i}`} className="w-72 sm:w-80 mx-2.5 shrink-0 flex">
-                  <figure className="w-full rounded-3xl border border-line bg-surface p-6 flex flex-col">
+                  <figure className="w-full rounded-sm border border-line bg-surface p-6 flex flex-col">
                     <div className="flex gap-0.5 text-yellow-600" aria-label={`Rating ${r.rating} dari 5`}>
                       {Array.from({ length: 5 }).map((_, k) => (
                         <FiStar key={k} className={k < r.rating ? 'fill-yellow-500' : 'text-ink-300'} size={15} />
@@ -49,6 +46,9 @@ export function ReviewSlider({ reviews = [] }) {
             </ul>
           ))}
         </div>
+        {/* Pudar di tepi lewat gradasi statis (murah), bukan mask-image pada konten yang bergerak */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 w-[5%] bg-linear-to-r from-gray-50 to-transparent" />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-[5%] bg-linear-to-l from-gray-50 to-transparent" />
       </div>
     </section>
   );

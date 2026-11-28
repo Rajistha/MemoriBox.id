@@ -1,7 +1,9 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
+import ErrorState from '@/components/ui/ErrorState';
+import { Skeleton } from '@/components/ui/Skeleton';
 import toast from 'react-hot-toast';
 import {
   FiPlus,
@@ -54,37 +56,44 @@ export default function AdminPricelist() {
   const fileInputRef = useRef(null);
   const [activeId, setActiveId] = useState(DEFAULT_PACKAGES[0].id);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [pdfDirty, setPdfDirty] = useState(false);
 
-  useEffect(() => {
-    const load = async () => {
-      try {
-        const { data, error } = await supabase
-          .from('settings')
-          .select('value')
-          .eq('key', 'pricelist')
-          .maybeSingle();
+  // Bila pemuatan gagal, editor TIDAK dibuka: kalau tidak, daftar harga bawaan bisa tersimpan menimpa harga yang sebenarnya.
+  const load = useCallback(async () => {
+    setLoading(true);
+    setLoadError(false);
+    try {
+      const { data, error } = await supabase
+        .from('settings')
+        .select('value')
+        .eq('key', 'pricelist')
+        .maybeSingle();
 
-        if (error) throw error;
-        if (data?.value?.packages) {
-          setPackages(toEditable(mergePackages(data.value.packages)));
-        }
-        if (Array.isArray(data?.value?.tnc) && data.value.tnc.length > 0) {
-          setTnc(data.value.tnc);
-        }
-        if (data?.value?.pdfUrl && data.value.pdfUrl !== '/PriceGuideMemoribox.pdf') {
-          setPdfUrl(data.value.pdfUrl);
-        }
-      } catch (error) {
-        console.warn('Pricelist DB fallback:', error);
-      } finally {
-        setLoading(false);
+      if (error) throw error;
+      if (data?.value?.packages) {
+        setPackages(toEditable(mergePackages(data.value.packages)));
       }
-    };
-    load();
+      if (Array.isArray(data?.value?.tnc) && data.value.tnc.length > 0) {
+        setTnc(data.value.tnc);
+      }
+      if (data?.value?.pdfUrl && data.value.pdfUrl !== '/PriceGuideMemoribox.pdf') {
+        setPdfUrl(data.value.pdfUrl);
+      }
+    } catch (error) {
+      console.warn('Gagal memuat pricelist:', error);
+      setLoadError(true);
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    load();
+  }, [load]);
 
   const pkg = packages.find((p) => p.id === activeId) || packages[0];
 
@@ -226,16 +235,20 @@ export default function AdminPricelist() {
 
   if (loading) {
     return (
-      <div className="flex justify-center py-24">
-        <div className="w-10 h-10 border-4 border-yellow-500 border-t-transparent rounded-full animate-spin" />
+      <div className="space-y-4 max-w-6xl" aria-busy="true">
+        <Skeleton className="h-12 w-full" />
+        <Skeleton className="h-64 w-full" />
+        <Skeleton className="h-40 w-full" />
       </div>
     );
   }
 
+  if (loadError) return <ErrorState title="Gagal memuat pricelist" onRetry={load} />;
+
   return (
     <div className="space-y-6 max-w-6xl">
       {/* Top Banner */}
-      <div className="bg-white border border-line rounded-2xl p-6 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+      <div className="bg-white border border-line rounded-xl p-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-xl sm:text-2xl font-bold text-ink-900 font-heading">
             Pricelist
@@ -245,7 +258,7 @@ export default function AdminPricelist() {
           type="button"
           onClick={handleSaveAll}
           disabled={saving || (!dirty && !pdfDirty)}
-          className="bg-yellow-400 hover:bg-yellow-300 text-ink-900 font-bold text-xs sm:text-sm py-2.5 px-5 rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 shrink-0 disabled:opacity-50 cursor-pointer"
+          className="bg-yellow-400 hover:bg-yellow-300 text-ink-900 font-bold text-xs sm:text-sm py-2.5 px-5 rounded-xl transition-colors flex items-center justify-center gap-2 shrink-0 disabled:opacity-50 cursor-pointer"
         >
           <FiSave size={18} />
           <span>{saving ? 'Menyimpan...' : 'Simpan Semua'}</span>
@@ -261,7 +274,7 @@ export default function AdminPricelist() {
             onClick={() => setActiveId(p.id)}
             className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition border whitespace-nowrap cursor-pointer ${
               activeId === p.id
-                ? 'bg-yellow-400 text-ink-900 border-yellow-500 font-bold shadow-xs'
+                ? 'bg-yellow-400 text-ink-900 border-yellow-500 font-bold'
                 : 'bg-white hover:bg-bg text-ink-700 border-line'
             }`}
           >
@@ -274,7 +287,7 @@ export default function AdminPricelist() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left: General & Benefit */}
         <div className="lg:col-span-6 space-y-4">
-          <div className="bg-white border border-line rounded-2xl p-6 shadow-xs space-y-4">
+          <div className="bg-white border border-line rounded-xl p-6 space-y-4">
             <h3 className="font-bold text-sm text-ink-900 font-heading pb-3 border-b border-line">
               Info Dasar Paket
             </h3>
@@ -333,7 +346,7 @@ export default function AdminPricelist() {
           </div>
 
           {/* Features Bullets */}
-          <div className="bg-white border border-line rounded-2xl p-6 shadow-xs space-y-3">
+          <div className="bg-white border border-line rounded-xl p-6 space-y-3">
             <div className="flex items-center justify-between pb-3 border-b border-line">
               <h3 className="font-bold text-sm text-ink-900 font-heading">
                 Benefit & Fasilitas ({pkg.features.length})
@@ -341,7 +354,7 @@ export default function AdminPricelist() {
               <button
                 type="button"
                 onClick={addFeature}
-                className="inline-flex items-center gap-1 text-xs font-bold text-ink-700 bg-yellow-400 hover:bg-yellow-300 px-3 py-1.5 rounded-lg shadow-2xs transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs font-bold text-ink-700 bg-yellow-400 hover:bg-yellow-300 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
               >
                 <FiPlus /> Tambah
               </button>
@@ -372,7 +385,7 @@ export default function AdminPricelist() {
 
         {/* Right: Pricing Tier Table */}
         <div className="lg:col-span-6 space-y-4">
-          <div className="bg-white border border-line rounded-2xl p-6 shadow-xs space-y-4">
+          <div className="bg-white border border-line rounded-xl p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-line">
               <h3 className="font-bold text-sm text-ink-900 font-heading">
                 Opsi Durasi & Harga
@@ -380,7 +393,7 @@ export default function AdminPricelist() {
               <button
                 type="button"
                 onClick={addPriceRow}
-                className="inline-flex items-center gap-1 text-xs font-bold text-ink-700 bg-yellow-400 hover:bg-yellow-300 px-3 py-1.5 rounded-lg shadow-2xs transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs font-bold text-ink-700 bg-yellow-400 hover:bg-yellow-300 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
               >
                 <FiPlus /> Tambah Opsi
               </button>
@@ -433,7 +446,7 @@ export default function AdminPricelist() {
           </div>
 
           {/* PDF Guide Section */}
-          <div className="bg-white border border-line rounded-2xl p-6 shadow-xs space-y-3">
+          <div className="bg-white border border-line rounded-xl p-6 space-y-3">
             <h3 className="font-bold text-sm text-ink-900 font-heading pb-3 border-b border-line">
               Brosur / Price Guide PDF
             </h3>
@@ -462,7 +475,7 @@ export default function AdminPricelist() {
                   href={pdfUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="py-2 px-3.5 text-xs font-bold text-ink-900 bg-yellow-400 hover:bg-yellow-300 rounded-xl shadow-xs transition-colors inline-flex items-center gap-1.5"
+                  className="py-2 px-3.5 text-xs font-bold text-ink-900 bg-yellow-400 hover:bg-yellow-300 rounded-xl transition-colors inline-flex items-center gap-1.5"
                 >
                   <FiFileText /> Lihat PDF Aktif
                 </a>
@@ -473,7 +486,7 @@ export default function AdminPricelist() {
       </div>
 
       {/* Terms & Conditions Editor */}
-      <div className="bg-white border border-line rounded-2xl p-6 shadow-xs space-y-4">
+      <div className="bg-white border border-line rounded-xl p-6 space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-line">
           <div>
             <h3 className="font-bold text-sm text-ink-900 font-heading">
@@ -486,7 +499,7 @@ export default function AdminPricelist() {
           <button
             type="button"
             onClick={addTnc}
-            className="inline-flex items-center gap-1 text-xs font-bold text-ink-700 bg-yellow-400 hover:bg-yellow-300 px-3 py-1.5 rounded-lg shadow-2xs transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 text-xs font-bold text-ink-700 bg-yellow-400 hover:bg-yellow-300 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
           >
             <FiPlus /> Tambah Poin T&C
           </button>

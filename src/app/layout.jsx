@@ -18,11 +18,9 @@ const body = Inter({
   display: 'swap',
 });
 
-// OG image dan aset metadata harus memakai domain yang sedang aktif.
-// VERCEL_PROJECT_PRODUCTION_URL diisi otomatis oleh Vercel (tanpa protokol).
-const baseUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL
-  ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-  : siteUrl('');
+// OG image dan aset metadata memakai domain utama dari NEXT_PUBLIC_ROOT_DOMAIN (bukan alamat *.vercel.app), supaya
+// canonical, OG, dan sitemap selalu menunjuk ke domain yang sama.
+const baseUrl = siteUrl('');
 
 export const metadata = {
   metadataBase: new URL(baseUrl),
@@ -77,6 +75,8 @@ export const metadata = {
     images: ['/og-image.png'],
     creator: '@memoribox',
   },
+  // Verifikasi kepemilikan Google Search Console (metode tag HTML). Diisi lewat env GOOGLE_SITE_VERIFICATION; kosong = tag tidak dibuat.
+  verification: { google: process.env.GOOGLE_SITE_VERIFICATION || undefined },
   robots: {
     index: true,
     follow: true,

@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect, useRef, useCallback, useMemo, use } from 'react';
 import Image from 'next/image';
-import toast, { Toaster } from 'react-hot-toast';
+import toast from 'react-hot-toast';
+import ThemedToaster from '@/components/ui/ThemedToaster';
 import {
   FiBell,
   FiCheck,
@@ -65,13 +66,13 @@ const Stat = ({ label, value, sub, highlight }) => {
   const isWord = typeof value === 'string' && /[a-zA-Z]{3,}/.test(value);
   return (
     <div
-      className={`rounded-2xl px-2 py-3 text-center border overflow-hidden flex flex-col justify-center min-w-0 ${
+      className={`rounded-sm px-2 py-3 text-center border overflow-hidden flex flex-col justify-center min-w-0 ${
         highlight
           ? 'bg-yellow-50 border-yellow-300'
           : 'bg-white border-slate-200'
       }`}
     >
-      <dt className="text-[10px] uppercase tracking-wider text-slate-500 font-bold leading-tight truncate">
+      <dt className="text-xs uppercase tracking-wider text-slate-500 font-bold leading-tight truncate">
         {label}
       </dt>
       <dd
@@ -83,7 +84,7 @@ const Stat = ({ label, value, sub, highlight }) => {
       >
         {value}
       </dd>
-      {sub && <p className="text-[10px] text-slate-400 font-medium leading-tight mt-0.5 truncate">{sub}</p>}
+      {sub && <p className="text-xs text-slate-400 font-medium leading-tight mt-0.5 truncate">{sub}</p>}
     </div>
   );
 };
@@ -369,7 +370,7 @@ export default function GuestQueuePage({ params }) {
   if (invalid) {
     return (
       <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6 text-center">
-        <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center mb-3">
+        <div className="w-12 h-12 rounded-sm bg-amber-100 text-amber-800 flex items-center justify-center mb-3">
           <FiBell size={24} />
         </div>
         <h1 className="text-xl font-heading font-extrabold text-slate-900">
@@ -388,7 +389,7 @@ export default function GuestQueuePage({ params }) {
 
   return (
     <div className="relative min-h-[100dvh] bg-slate-50 text-slate-900 flex flex-col select-none font-sans overflow-x-hidden">
-      <Toaster position="top-center" />
+      <ThemedToaster />
 
       {/* Header */}
       <header className="shrink-0 px-4 sm:px-8 py-3.5 flex items-center justify-between border-b border-slate-200 bg-white shadow-2xs">
@@ -398,7 +399,7 @@ export default function GuestQueuePage({ params }) {
         <button
           type="button"
           onClick={testSound}
-          className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-sm border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
           aria-label="Tes suara"
         >
           <FiVolume2 size={13} />
@@ -410,7 +411,7 @@ export default function GuestQueuePage({ params }) {
       <div className="flex-1 max-w-xl mx-auto w-full px-4 py-6 sm:py-8 flex flex-col justify-center gap-5">
         {/* Event Banner */}
         <div className="text-center">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-yellow-300 bg-yellow-100 px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-yellow-900">
+          <span className="inline-flex items-center gap-1.5 rounded-sm border border-yellow-300 bg-yellow-100 px-3 py-0.5 text-xs font-bold uppercase tracking-wider text-yellow-900">
             <span className="w-1.5 h-1.5 rounded-full bg-yellow-500 animate-pulse" />
             <span>Antrean Photobooth</span>
           </span>
@@ -422,8 +423,8 @@ export default function GuestQueuePage({ params }) {
 
         {/* Guest Ticket Display or Action Card */}
         {!ticket && state?.event?.queue_open === false ? (
-          <div className="bg-white rounded-3xl border border-amber-200 p-6 sm:p-7 shadow-xs text-center space-y-2">
-            <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center mx-auto">
+          <div className="bg-white rounded-sm border border-amber-200 p-6 sm:p-7 shadow-xs text-center space-y-2">
+            <div className="w-12 h-12 rounded-sm bg-amber-100 text-amber-800 flex items-center justify-center mx-auto">
               <FiBell size={22} />
             </div>
             <h2 className="text-xl font-heading font-extrabold text-slate-900">Antrean Sedang Ditutup</h2>
@@ -433,7 +434,7 @@ export default function GuestQueuePage({ params }) {
           </div>
         ) : !ticket ? (
           /* Card Ambil Nomor Antrean (TANPA NAMA, TANPA WA - PERSIS SNAPHUB) */
-          <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-7 shadow-xs text-center space-y-5">
+          <div className="bg-white rounded-sm border border-slate-200 p-6 sm:p-7 shadow-xs text-center space-y-5">
             <div>
               <h2 className="text-xl font-heading font-extrabold text-slate-900">
                 Ambil Nomor Antrean
@@ -459,7 +460,7 @@ export default function GuestQueuePage({ params }) {
               type="button"
               onClick={takeTicket}
               disabled={submitting}
-              className="w-full py-4 px-6 rounded-2xl bg-yellow-400 hover:bg-yellow-300 text-slate-900 font-heading font-extrabold text-base shadow-sm transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+              className="w-full py-4 px-6 rounded-sm bg-yellow-400 hover:bg-yellow-300 text-slate-900 font-heading font-extrabold text-base shadow-sm transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
             >
               {submitting ? (
                 <>
@@ -478,11 +479,11 @@ export default function GuestQueuePage({ params }) {
           /* Active Ticket Card */
           <div className="space-y-4">
             <div
-              className={`rounded-3xl border bg-white p-6 sm:p-7 text-center shadow-xs transition-all ${
+              className={`rounded-sm border bg-white p-6 sm:p-7 text-center shadow-xs transition-all ${
                 myTurn ? 'border-emerald-400 shadow-[0_0_30px_rgba(52,211,153,0.2)]' : 'border-slate-200'
               }`}
             >
-              <p className="text-[11px] uppercase tracking-wider text-slate-500 font-bold">
+              <p className="text-xs uppercase tracking-wider text-slate-500 font-bold">
                 Nomor Antrean Anda
               </p>
               <p className="text-6xl sm:text-7xl font-mono font-black text-slate-900 tracking-tight my-2">
@@ -491,7 +492,7 @@ export default function GuestQueuePage({ params }) {
 
               <div className="mt-3">
                 {myTurn ? (
-                  <span className="inline-flex items-center gap-2 rounded-full bg-emerald-500 text-white font-bold text-xs px-4 py-1.5 shadow-xs">
+                  <span className="inline-flex items-center gap-2 rounded-sm bg-emerald-500 text-white font-bold text-xs px-4 py-1.5 shadow-xs">
                     {ticket.status === 'serving' ? (
                       <>
                         <FiCamera size={14} /> Sedang difoto
@@ -515,7 +516,7 @@ export default function GuestQueuePage({ params }) {
                       : 'Nomor antrean ini telah dibatalkan.'}
                   </p>
                 ) : position > 0 && position <= 2 ? (
-                  <span className="inline-flex rounded-full border border-amber-300 bg-amber-50 text-amber-900 font-bold text-xs px-4 py-1.5">
+                  <span className="inline-flex rounded-sm border border-amber-300 bg-amber-50 text-amber-900 font-bold text-xs px-4 py-1.5">
                     Segera merapat ke booth
                   </span>
                 ) : (
@@ -525,7 +526,7 @@ export default function GuestQueuePage({ params }) {
             </div>
 
             {/* Waiting Details */}
-            <div className="bg-white rounded-3xl border border-slate-200 p-5 shadow-2xs space-y-4">
+            <div className="bg-white rounded-sm border border-slate-200 p-5 shadow-2xs space-y-4">
               <dl className={`grid gap-2 ${ticket.status === 'waiting' ? 'grid-cols-3' : 'grid-cols-1'}`}>
                 <Stat
                   label="Giliran"
@@ -558,11 +559,11 @@ export default function GuestQueuePage({ params }) {
                     <button
                       type="button"
                       onClick={() => releaseTicket(false)}
-                      className="w-full py-3 px-4 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-slate-900 font-bold text-sm shadow-2xs"
+                      className="w-full py-3 px-4 rounded-sm bg-yellow-400 hover:bg-yellow-300 text-slate-900 font-bold text-sm shadow-2xs"
                     >
                       Selesai {countdown > 0 ? `(${countdown}s)` : ''}
                     </button>
-                    <p className="text-[11px] text-slate-400 text-center">
+                    <p className="text-xs text-slate-400 text-center">
                       Halaman ditutup otomatis dalam <strong>{countdown}</strong> detik
                     </p>
                   </div>
@@ -585,8 +586,8 @@ export default function GuestQueuePage({ params }) {
       {/* Modal Panggilan Saat Giliran Tiba */}
       {callOpen && ticket && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-xs">
-          <div className="w-full max-w-sm rounded-3xl bg-white border-2 border-emerald-500 p-6 sm:p-7 text-center shadow-xl space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto animate-bounce">
+          <div className="w-full max-w-sm rounded-sm bg-white border-2 border-emerald-500 p-6 sm:p-7 text-center shadow-xl space-y-4">
+            <div className="w-12 h-12 rounded-sm bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto animate-bounce">
               <FiBell size={24} />
             </div>
             <h2 className="text-2xl font-heading font-black text-slate-900">
@@ -602,7 +603,7 @@ export default function GuestQueuePage({ params }) {
               type="button"
               autoFocus
               onClick={confirmHeading}
-              className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-heading font-extrabold text-sm shadow-sm flex items-center justify-center gap-2 cursor-pointer transition-colors"
+              className="w-full py-3 px-4 rounded-sm bg-emerald-600 hover:bg-emerald-700 text-white font-heading font-extrabold text-sm shadow-sm flex items-center justify-center gap-2 cursor-pointer transition-colors"
             >
               <FiCheck size={16} />
               <span>Saya Menuju Booth</span>
@@ -614,7 +615,7 @@ export default function GuestQueuePage({ params }) {
       {/* Modal Batalkan Tiket */}
       {leaveOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-          <div className="w-full max-w-sm rounded-2xl bg-white border border-slate-200 p-6 text-center shadow-xl space-y-4">
+          <div className="w-full max-w-sm rounded-sm bg-white border border-slate-200 p-6 text-center shadow-xl space-y-4">
             <h2 className="text-lg font-heading font-extrabold text-slate-900">
               Batalkan Nomor Ini?
             </h2>
@@ -626,14 +627,14 @@ export default function GuestQueuePage({ params }) {
                 type="button"
                 autoFocus
                 onClick={() => setLeaveOpen(false)}
-                className="py-2.5 px-3 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50 cursor-pointer"
+                className="py-2.5 px-3 rounded-sm border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50 cursor-pointer"
               >
                 Tidak
               </button>
               <button
                 type="button"
                 onClick={() => releaseTicket(true)}
-                className="py-2.5 px-3 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer transition-colors"
+                className="py-2.5 px-3 rounded-sm bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer transition-colors"
               >
                 Ya, Batalkan
               </button>
@@ -643,7 +644,7 @@ export default function GuestQueuePage({ params }) {
       )}
 
       {/* Footer */}
-      <footer className="text-center text-[11px] text-slate-400 py-3 border-t border-slate-200">
+      <footer className="text-center text-xs text-slate-400 py-3 border-t border-slate-200">
         Memoribox Smart Queue System
       </footer>
     </div>

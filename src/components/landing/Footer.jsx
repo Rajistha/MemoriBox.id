@@ -8,24 +8,24 @@ import { waUrl } from '@/lib/siteProfile';
 const MENU = [
   { label: 'Beranda', href: '/#beranda' },
   { label: 'Cek Jadwal', href: '/jadwal' },
-  { label: 'Galeri', href: '/#galeri' },
+  { label: 'Galeri', href: '/galeri' },
   { label: 'FAQ', href: '/#faq' },
   { label: 'Kontak', href: '/#kontak' },
 ];
 
 const colTitle = 'text-xs font-bold uppercase tracking-[0.16em] text-ink-500';
-const linkCls = 'inline-flex items-center min-h-9 text-sm text-ink-700 hover:text-ink-900 transition-colors';
+const linkCls = 'inline-flex items-center min-h-9 text-sm text-ink-700 hover:text-ink-900 link-fx';
 const socialCls =
-  'size-11 flex items-center justify-center rounded-full border border-line text-ink-900 hover:bg-yellow-500 hover:border-yellow-500 transition-colors';
+  'size-11 flex items-center justify-center rounded-sm border border-line text-ink-900 hover:bg-yellow-500 hover:border-yellow-500 icon-fx';
 
 /** Semua data kontak berasal dari profil admin; kolom yang kosong tidak ditampilkan. */
 export function Footer({ packages = [], profile }) {
   const wa = waUrl(profile);
 
   return (
-    <footer className="bg-white border-t border-line">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 grid gap-10 md:grid-cols-2 lg:grid-cols-12">
-        <div className="lg:col-span-4">
+    <footer id="kontak" className="bg-white border-t border-line scroll-mt-20">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 md:py-14 grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-4 lg:grid-cols-12 lg:gap-x-8">
+        <div className="col-span-2 md:col-span-4 lg:col-span-4">
           <div className="relative w-40 h-11">
             <Image src="/logo.png" alt="MemoriBox" fill sizes="160px" className="object-contain object-left" />
           </div>
@@ -51,7 +51,7 @@ export function Footer({ packages = [], profile }) {
           </div>
         </div>
 
-        <nav className="lg:col-span-2" aria-label="Menu footer">
+        <nav className="col-span-1 lg:col-span-2" aria-label="Menu footer">
           <p className={colTitle}>Menu</p>
           <ul className="mt-3">
             {MENU.map((l) => (
@@ -64,7 +64,7 @@ export function Footer({ packages = [], profile }) {
           </ul>
         </nav>
 
-        <nav className="lg:col-span-3" aria-label="Paket footer">
+        <nav className="col-span-1 lg:col-span-3" aria-label="Paket footer">
           <p className={colTitle}>Paket</p>
           <ul className="mt-3">
             {packages.map((p) => (
@@ -82,7 +82,7 @@ export function Footer({ packages = [], profile }) {
           </ul>
         </nav>
 
-        <div className="lg:col-span-3">
+        <div className="col-span-2 lg:col-span-3">
           <p className={colTitle}>Kontak</p>
           <ul className="mt-3 space-y-3 text-sm text-ink-700">
             {profile.address && (
@@ -112,13 +112,22 @@ export function Footer({ packages = [], profile }) {
               </li>
             )}
           </ul>
+          {wa && (
+            <a
+              href={wa}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-5 inline-flex items-center justify-center gap-2 h-11 px-5 rounded-sm bg-yellow-500 text-ink-900 font-bold text-sm hover:bg-yellow-400 active:bg-yellow-600 btn-fx"
+            >
+              <SiWhatsapp aria-hidden="true" /> Chat via WhatsApp
+            </a>
+          )}
         </div>
       </div>
 
       <div className="border-t border-line">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-ink-500">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 flex items-center justify-center text-xs text-ink-500">
           <p>© {new Date().getFullYear()} MemoriBox.id. Hak cipta dilindungi.</p>
-          {profile.area && <p>Melayani {profile.area}</p>}
         </div>
       </div>
     </footer>

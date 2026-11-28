@@ -69,7 +69,7 @@ export function GalleryViewer({ items, index, onChange, onClose }) {
         type="button"
         onClick={onClose}
         autoFocus
-        className="absolute top-4 right-4 size-11 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
+        className="absolute top-4 right-4 size-11 rounded-sm bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
         aria-label="Tutup"
       >
         <FiX className="text-xl" />
@@ -83,7 +83,7 @@ export function GalleryViewer({ items, index, onChange, onClose }) {
               e.stopPropagation();
               go(-1);
             }}
-            className="absolute left-2 sm:left-5 top-1/2 -translate-y-1/2 z-10 size-11 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
+            className="absolute left-2 sm:left-5 top-1/2 -translate-y-1/2 z-10 size-11 rounded-sm bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
             aria-label="Foto sebelumnya"
           >
             <FiChevronLeft className="text-xl" />
@@ -94,7 +94,7 @@ export function GalleryViewer({ items, index, onChange, onClose }) {
               e.stopPropagation();
               go(1);
             }}
-            className="absolute right-2 sm:right-5 top-1/2 -translate-y-1/2 z-10 size-11 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
+            className="absolute right-2 sm:right-5 top-1/2 -translate-y-1/2 z-10 size-11 rounded-sm bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
             aria-label="Foto berikutnya"
           >
             <FiChevronRight className="text-xl" />
@@ -109,7 +109,7 @@ export function GalleryViewer({ items, index, onChange, onClose }) {
           alt={item.alt || 'Foto acara MemoriBox'}
           fill
           sizes="(max-width: 768px) 100vw, 448px"
-          className="object-contain rounded-2xl"
+          className="object-contain rounded-sm"
           priority
         />
       </div>
@@ -117,7 +117,7 @@ export function GalleryViewer({ items, index, onChange, onClose }) {
       <div className="mt-5 text-center" onClick={(e) => e.stopPropagation()}>
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-yellow-500">{labelOf(item.category)}</p>
         {item.title && <p className="mt-1 font-heading font-bold text-lg text-white">{item.title}</p>}
-        <p className="mt-3 inline-block px-3 h-7 leading-7 rounded-full bg-white/10 text-white text-xs font-semibold">
+        <p className="mt-3 inline-block px-3 h-7 leading-7 rounded-sm bg-white/10 text-white text-xs font-semibold">
           {index + 1} / {total}
         </p>
       </div>
@@ -136,7 +136,7 @@ export function FilterPills({ categories, value, onChange }) {
           role="tab"
           aria-selected={value === c}
           onClick={() => onChange(c)}
-          className={`px-5 h-11 rounded-full text-sm font-semibold shrink-0 transition-colors border ${
+          className={`px-5 h-11 rounded-sm text-sm font-semibold shrink-0 transition-colors border ${
             value === c ? 'bg-yellow-500 border-yellow-500 text-ink-900' : 'bg-surface border-line text-ink-700 hover:bg-yellow-50'
           }`}
         >

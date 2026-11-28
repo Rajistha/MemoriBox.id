@@ -2,6 +2,7 @@ import React from 'react';
 import { siteUrl } from '@/lib/domains';
 import SiteShell from '@/components/landing/SiteShell';
 import GalleryGrid from '@/components/landing/GalleryGrid';
+import Breadcrumb from '@/components/landing/Breadcrumb';
 import { getGallery } from '@/lib/publicData';
 
 export const revalidate = 300;
@@ -39,13 +40,13 @@ export default async function GaleriPage() {
   return (
     <SiteShell showGallery={gallery.length > 0}>
       <section className="pt-28 md:pt-32 pb-16 md:pb-24 bg-white min-h-[70vh]">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6">
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-ink-500">Galeri</p>
-          <h1 className="mt-3 font-heading font-extrabold text-3xl sm:text-4xl text-ink-900 tracking-tight">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 text-center">
+          <Breadcrumb className="-mt-2 mb-6 text-left" items={[{ label: 'Beranda', href: '/' }, { label: 'Galeri' }]} />
+          <span className="inline-block -rotate-2 bg-yellow-500 text-ink-900 text-xs font-bold uppercase tracking-[0.14em] px-3 py-1.5 rounded-xs">Galeri</span>
+          <h1 className="mt-4 font-heading font-bold text-3xl sm:text-5xl text-ink-900 tracking-tight">
             Hasil foto MemoriBox
           </h1>
-          <span className="block w-12 h-1 bg-yellow-500 mt-4 rounded-full" aria-hidden="true" />
-          <div className="mt-8">
+          <div className="mt-10 text-left">
             <GalleryGrid gallery={gallery} />
           </div>
         </div>

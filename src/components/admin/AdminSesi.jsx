@@ -10,7 +10,6 @@ import {
   FiCopy,
   FiCheck,
   FiRefreshCw,
-  FiArrowLeft,
   FiSearch,
   FiDollarSign,
   FiUserCheck,
@@ -20,8 +19,7 @@ import {
 } from 'react-icons/fi';
 import toast from 'react-hot-toast';
 import { formatEvent } from '@/lib/eventModel';
-import NewEventModal from '@/components/admin/NewEventModal';
-import PricingConfigModal from '@/components/admin/PricingConfigModal';
+import PricingConfigForm from '@/components/admin/PricingConfigForm';
 import { useModal } from '@/components/ui/ModalProvider';
 import { usePolling } from '@/lib/usePolling';
 import { openExternal } from '@/lib/openExternal';
@@ -40,9 +38,13 @@ import {
   sessionPrice,
 } from '@/lib/photoSession';
 import { liveUrl, crewUrl } from '@/lib/appUrls';
+import { PageHeader, Btn, Field, IconButton, EmptyBlock } from '@/components/admin/PhotoboxUi';
+import ErrorState from '@/components/ui/ErrorState';
+import { Skeleton } from '@/components/ui/Skeleton';
 
 export default function AdminSesi() {
-  const { confirm, open } = useModal();
+  const { confirm } = useModal();
+  const [formView, setFormView] = useState(null); // null | 'pricing'
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -207,155 +209,85 @@ export default function AdminSesi() {
   };
 
   const handleOpenConfig = () => {
-    if (!selectedEvent) return;
-    open(
-      (close) => <PricingConfigModal event={selectedEvent} onClose={close} onSave={savePricingConfig} />,
-      { size: 'md', nonDismissible: true }
-    );
+    if (selectedEvent) setFormView('pricing');
   };
 
-  // Acara dibuat langsung di database (ID & token dari server), lalu otomatis muncul di Jadwal, Kas, Antrean, dan Sesi.
-  const handleCreateEvent = () => {
-    open(
-      (close) => (
-        <NewEventModal
-          title="Acara Baru"
-          onClose={close}
-          onSubmit={async ({ name, date, venue }) => {
-            const { data, error } = await supabase
-              .from('financial_events')
-              .insert([{ name, date, venue }])
-              .select()
-              .single();
-            if (error) throw error;
-            const evt = formatEvent(data);
-            setEvents((prev) => [evt, ...prev]);
-            toast.success('Acara dibuat dan tersambung ke Jadwal & Kas');
-            handleEnterEvent(evt);
-          }}
-        />
-      ),
-      { size: 'md', nonDismissible: true }
-    );
-  };
-
+  // Acara TIDAK dibuat di sini: satu-satunya pintu masuk adalah menu Jadwal (Kunci Tanggal), lalu otomatis muncul di Kas, Antrean, dan Sesi.
   const filteredEvents = events.filter((ev) =>
     ev.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
+
+  // =========================================================================
+  // FORM (halaman penuh): pengaturan harga & bagi hasil
+  // =========================================================================
+  if (formView === 'pricing' && selectedEvent) {
+    return <PricingConfigForm event={selectedEvent} onClose={() => setFormView(null)} onSave={savePricingConfig} />;
+  }
 
   // =========================================================================
   // VIEW 1: EVENT LIST (Daftar Acara Sesi)
   // =========================================================================
   if (!selectedEvent) {
     return (
-      <div className="space-y-6">
-        {/* Top Header */}
-        <div className="bg-white border border-line rounded-2xl p-5 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div>
-            <h2 className="text-xl sm:text-2xl font-bold font-heading text-ink-900">
-              Sesi Foto
-            </h2>
-          </div>
+      <div className="space-y-4 pb-24 lg:pb-0">
+        <PageHeader
+          title="Sesi Foto"
+          subtitle="Pilih acara untuk mencatat sesi dan memantau pemasukan."
+          actions={
+            <IconButton icon={FiRefreshCw} label="Segarkan data" onClick={fetchEvents} />
+          }
+        />
 
-          <div className="flex items-center gap-2 overflow-x-auto shrink-0">
-            <button
-              type="button"
-              onClick={fetchEvents}
-              className="shrink-0 size-11 flex items-center justify-center rounded-xl border border-line bg-white hover:bg-bg text-ink-700 transition shadow-2xs cursor-pointer"
-              aria-label="Segarkan data"
-            >
-              <FiRefreshCw size={15} className={loading ? 'animate-spin' : ''} />
-            </button>
-            <button
-              type="button"
-              onClick={handleCreateEvent}
-              className="shrink-0 min-h-11 bg-yellow-400 hover:bg-yellow-300 text-ink-900 font-bold text-xs sm:text-sm px-4 rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <FiPlus size={16} />
-              <span>Tambah Acara</span>
-            </button>
-          </div>
-        </div>
+        <Field icon={FiSearch} type="search" aria-label="Cari acara" placeholder="Cari acara..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
 
-        {/* Search Bar */}
-        <div className="relative">
-          <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-500 text-sm" />
-          <input
-            type="text"
-            placeholder="Cari acara..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-10 pr-4 py-2.5 bg-white border border-line rounded-xl text-xs sm:text-sm font-medium text-ink-900 placeholder:text-ink-500 focus:outline-none focus:border-yellow-400 shadow-2xs transition"
+        {loading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3" aria-busy="true">
+            {[0, 1, 2, 3].map((i) => (
+              <Skeleton key={i} className="h-28" />
+            ))}
+          </div>
+        ) : loadError ? (
+          <ErrorState title="Gagal memuat daftar acara" onRetry={fetchEvents} />
+        ) : filteredEvents.length === 0 ? (
+          <EmptyBlock
+            icon={FiFolder}
+            title={searchQuery.trim() ? 'Acara tidak ditemukan' : 'Belum ada acara'}
+            text={searchQuery.trim() ? 'Coba kata kunci lain.' : 'Acara dibuat lewat menu Jadwal (Kunci Tanggal), lalu otomatis muncul di sini.'}
           />
-        </div>
-
-        {/* Events Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {loading ? (
-            <div className="col-span-full py-16 text-center text-ink-500">
-              <div className="w-8 h-8 border-2 border-yellow-400 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
-              <p className="text-xs">Memuat daftar acara...</p>
-            </div>
-          ) : loadError ? (
-            <div className="col-span-full bg-white border border-line rounded-2xl p-10 text-center">
-              <p className="text-sm font-semibold text-ink-900">Gagal memuat daftar acara</p>
-              <button
-                type="button"
-                onClick={fetchEvents}
-                className="mt-3 min-h-11 px-4 rounded-xl border border-line bg-white text-xs font-bold text-ink-700 hover:bg-bg cursor-pointer"
-              >
-                Coba lagi
-              </button>
-            </div>
-          ) : filteredEvents.length === 0 ? (
-            <div className="col-span-full bg-white border border-line rounded-2xl p-12 text-center text-xs text-ink-500">
-              Tidak ada acara ditemukan. Klik &quot;Tambah Acara&quot; untuk membuat baru.
-            </div>
-          ) : (
-            filteredEvents.map((ev) => {
+        ) : (
+          <ul className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {filteredEvents.map((ev) => {
               const count = ev.session_count ?? (ev.sessions || []).length;
               const gross = eventTotal(ev);
 
               return (
-                <div
-                  key={ev.id}
-                  onClick={() => handleEnterEvent(ev)}
-                  className="bg-white border border-line hover:border-yellow-400 rounded-2xl p-5 shadow-xs hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-4 group"
-                >
-                  <div>
-                    <div className="flex items-start justify-between gap-3">
-                      <h3 className="font-heading font-bold text-base text-ink-900 group-hover:text-yellow-600 transition-colors">
-                        {ev.name}
-                      </h3>
-                      <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-yellow-50 text-yellow-800 border border-yellow-200 shrink-0">
-                        {count} Sesi
-                      </span>
+                <li key={ev.id}>
+                  <button
+                    type="button"
+                    onClick={() => handleEnterEvent(ev)}
+                    className="w-full h-full text-left bg-white border border-line hover:border-yellow-500 rounded-xl p-4 transition-colors cursor-pointer flex flex-col justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-start justify-between gap-3">
+                        <h3 className="font-heading font-bold text-sm text-ink-900 min-w-0 truncate">{ev.name}</h3>
+                        <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-yellow-50 text-yellow-800 border border-yellow-200 shrink-0">
+                          {count} sesi
+                        </span>
+                      </div>
+                      <p className="text-xs tabular-nums text-ink-500 mt-1 truncate">
+                        {formatDate(ev.date)} • {ev.venue || 'Venue belum diatur'}
+                      </p>
                     </div>
-                    <p className="text-xs tabular-nums text-ink-500 mt-1">
-                      {formatDate(ev.date)} • {ev.venue || 'Venue belum diatur'}
-                    </p>
-                  </div>
-
-                  <div className="pt-3 border-t border-line flex items-center justify-between">
-                    <span className="text-xs tabular-nums font-bold text-ink-900">
-                      {formatRupiah(gross)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleEnterEvent(ev);
-                      }}
-                      className="text-xs font-bold bg-yellow-400 hover:bg-yellow-300 text-ink-900 px-3.5 py-1.5 rounded-lg shadow-2xs transition"
-                    >
-                      Kelola Sesi
-                    </button>
-                  </div>
-                </div>
+                    <div className="pt-3 border-t border-line flex items-center justify-between">
+                      <span className="text-sm tabular-nums font-bold text-ink-900">{formatRupiah(gross)}</span>
+                      <span className="text-xs font-bold text-yellow-800">Kelola sesi</span>
+                    </div>
+                  </button>
+                </li>
               );
-            })
-          )}
-        </div>
+            })}
+          </ul>
+        )}
       </div>
     );
   }
@@ -381,95 +313,40 @@ export default function AdminSesi() {
     : (noVoucher ? noVoucherPrice : voucherPrice) + prints * printPrice;
 
   return (
-    <div className="space-y-6">
-      {/* Top Header with Back Navigation */}
-      <div className="bg-white border border-line rounded-2xl p-5 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setSelectedEvent(null)}
-            className="shrink-0 size-11 flex items-center justify-center text-ink-700 hover:text-ink-900 bg-bg hover:bg-yellow-50 rounded-xl border border-line transition cursor-pointer"
-            aria-label="Kembali ke daftar acara"
-          >
-            <FiArrowLeft size={16} />
-          </button>
-          <div>
-            <h2 className="text-lg sm:text-xl font-bold font-heading text-ink-900">
-              {selectedEvent.name}
-            </h2>
-            <p className="text-xs tabular-nums text-ink-500 mt-0.5">
-              {formatDate(selectedEvent.date)} • Token: {selectedEvent.share_token}
-            </p>
-          </div>
-        </div>
+    <div className="space-y-4 pb-24 lg:pb-0">
+      <PageHeader
+        title={selectedEvent.name}
+        subtitle={`${formatDate(selectedEvent.date)} • Token: ${selectedEvent.share_token}`}
+        onBack={() => setSelectedEvent(null)}
+        actions={
+          <>
+            <IconButton icon={FiSettings} label="Pengaturan harga dan bagi hasil" onClick={handleOpenConfig} />
+            <Btn variant="primary" icon={FiCamera} onClick={() => openExternal(liveCustomerUrl)} className="shrink-0">Live Customer</Btn>
+            <Btn variant="secondary" icon={FiUserCheck} onClick={() => openExternal(crewInputUrl)} className="shrink-0">Kru Input</Btn>
+          </>
+        }
+      />
 
-        {/* Quick Toolbar */}
-        <div className="flex items-center gap-2 overflow-x-auto shrink-0">
+      {/* Tab di dalam acara: Catat Sesi | Session Kru | Live Customer */}
+      <div className="flex items-center gap-1 border-b border-line overflow-x-auto" role="tablist">
+        {[
+          { id: 'sessions', label: 'Catat & Riwayat Sesi' },
+          { id: 'crew', label: 'Session Kru' },
+          { id: 'customer', label: 'Live Customer' },
+        ].map((t) => (
           <button
+            key={t.id}
             type="button"
-            onClick={handleOpenConfig}
-            className="size-11 shrink-0 flex items-center justify-center rounded-xl border border-line bg-white hover:bg-yellow-50 text-ink-700 transition cursor-pointer"
-            aria-label="Pengaturan harga dan bagi hasil"
-            title="Pengaturan harga & bagi hasil"
+            role="tab"
+            aria-selected={activeTab === t.id}
+            onClick={() => setActiveTab(t.id)}
+            className={`shrink-0 min-h-10 px-4 -mb-px border-b-2 text-sm font-bold transition cursor-pointer ${
+              activeTab === t.id ? 'border-yellow-500 text-ink-900' : 'border-transparent text-ink-500 hover:text-ink-900'
+            }`}
           >
-            <FiSettings size={18} />
+            {t.label}
           </button>
-          <button
-            type="button"
-            onClick={() => openExternal(liveCustomerUrl)}
-            className="shrink-0 min-h-11 px-3.5 rounded-xl text-xs font-bold bg-yellow-400 hover:bg-yellow-300 text-ink-900 shadow-xs transition flex items-center gap-1.5 cursor-pointer"
-          >
-            <FiCamera size={14} />
-            <span>Live Customer</span>
-            <FiExternalLink size={12} />
-          </button>
-          <button
-            type="button"
-            onClick={() => openExternal(crewInputUrl)}
-            className="shrink-0 min-h-11 px-3.5 rounded-xl text-xs font-semibold bg-white hover:bg-bg text-ink-700 border border-line shadow-2xs transition flex items-center gap-1.5 cursor-pointer"
-          >
-            <FiUserCheck size={14} />
-            <span>Kru Input</span>
-            <FiExternalLink size={12} />
-          </button>
-        </div>
-      </div>
-
-      {/* Tabs Inside Event: Catat Sesi | Session Kru | Live Customer */}
-      <div className="flex items-center gap-2 border-b border-line pb-2 overflow-x-auto">
-        <button
-          type="button"
-          onClick={() => setActiveTab('sessions')}
-          className={`shrink-0 min-h-11 px-4 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
-            activeTab === 'sessions'
-              ? 'bg-yellow-400 text-ink-900 shadow-xs'
-              : 'text-ink-700 hover:text-ink-900 hover:bg-yellow-50'
-          }`}
-        >
-          Catat & Riwayat Sesi
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('crew')}
-          className={`shrink-0 min-h-11 px-4 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
-            activeTab === 'crew'
-              ? 'bg-yellow-400 text-ink-900 shadow-xs'
-              : 'text-ink-700 hover:text-ink-900 hover:bg-yellow-50'
-          }`}
-        >
-          Session Kru
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('customer')}
-          className={`shrink-0 min-h-11 px-4 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
-            activeTab === 'customer'
-              ? 'bg-yellow-400 text-ink-900 shadow-xs'
-              : 'text-ink-700 hover:text-ink-900 hover:bg-yellow-50'
-          }`}
-        >
-          Live Customer
-        </button>
+        ))}
       </div>
 
       {/* TAB 1: CATAT & RIWAYAT SESI */}
@@ -477,7 +354,7 @@ export default function AdminSesi() {
         <div className="space-y-6">
           {/* 4 Financial Metric Cards */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white border border-line rounded-2xl p-4 shadow-xs">
+            <div className="bg-white border border-line rounded-xl p-4">
               <span className="text-xs font-semibold text-ink-500">Total Sesi</span>
               <p className="font-heading font-bold text-2xl text-ink-900 mt-1 tabular-nums">
                 {(selectedEvent.sessions || []).length}
@@ -487,21 +364,21 @@ export default function AdminSesi() {
               </span>
             </div>
 
-            <div className="bg-white border border-line rounded-2xl p-4 shadow-xs">
+            <div className="bg-white border border-line rounded-xl p-4">
               <span className="text-xs font-semibold text-ink-500">Omzet Kotor</span>
               <p className="font-heading font-bold text-2xl text-ink-900 mt-1 tabular-nums">
                 {formatRupiah(grossTotal)}
               </p>
             </div>
 
-            <div className="bg-white border border-line rounded-2xl p-4 shadow-xs">
+            <div className="bg-white border border-line rounded-xl p-4">
               <span className="text-xs font-semibold text-ink-500">Bagi Hasil Mitra</span>
               <p className="font-heading font-bold text-2xl text-amber-700 mt-1 tabular-nums">
                 {formatRupiah(partnerShareAmount)}
               </p>
             </div>
 
-            <div className="bg-white border border-line rounded-2xl p-4 shadow-xs">
+            <div className="bg-white border border-line rounded-xl p-4">
               <span className="text-xs font-semibold text-ink-500">Pendapatan Bersih Memoribox</span>
               <p className="font-heading font-bold text-2xl text-emerald-600 mt-1 tabular-nums">
                 {formatRupiah(studioShareAmount)}
@@ -510,7 +387,7 @@ export default function AdminSesi() {
           </div>
 
           {/* Quick Input Bar - Crew Style (No Checkbox) */}
-          <div className="bg-white border border-line rounded-2xl p-5 shadow-xs space-y-4">
+          <div className="bg-white border border-line rounded-xl p-5 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-line">
               <div>
                 <h3 className="font-heading font-bold text-sm text-ink-900">
@@ -541,7 +418,7 @@ export default function AdminSesi() {
                     onClick={() => setNoVoucher(false)}
                     className={`py-2 px-3 rounded-xl text-xs font-bold transition-all border cursor-pointer ${
                       !noVoucher
-                        ? 'bg-yellow-400 text-ink-900 border-yellow-500 shadow-xs'
+                        ? 'bg-yellow-400 text-ink-900 border-yellow-500'
                         : 'bg-bg text-ink-700 border-line hover:bg-yellow-50'
                     }`}
                   >
@@ -552,7 +429,7 @@ export default function AdminSesi() {
                     onClick={() => setNoVoucher(true)}
                     className={`py-2 px-3 rounded-xl text-xs font-bold transition-all border cursor-pointer ${
                       noVoucher
-                        ? 'bg-ink-900 text-white border-slate-900 shadow-xs'
+                        ? 'bg-ink-900 text-white border-slate-900'
                         : 'bg-bg text-ink-700 border-line hover:bg-yellow-50'
                     }`}
                   >
@@ -573,7 +450,7 @@ export default function AdminSesi() {
                   <button
                     type="button"
                     onClick={() => setPrints((p) => Math.max(0, p - 1))}
-                    className="w-7 h-7 rounded-lg bg-white border border-line text-ink-700 font-bold flex items-center justify-center hover:bg-yellow-50 shadow-2xs cursor-pointer"
+                    className="w-7 h-7 rounded-lg bg-white border border-line text-ink-700 font-bold flex items-center justify-center hover:bg-yellow-50 cursor-pointer"
                   >
                     <FiMinus size={13} />
                   </button>
@@ -583,7 +460,7 @@ export default function AdminSesi() {
                   <button
                     type="button"
                     onClick={() => setPrints((p) => p + 1)}
-                    className="w-7 h-7 rounded-lg bg-white border border-line text-ink-700 font-bold flex items-center justify-center hover:bg-yellow-50 shadow-2xs cursor-pointer"
+                    className="w-7 h-7 rounded-lg bg-white border border-line text-ink-700 font-bold flex items-center justify-center hover:bg-yellow-50 cursor-pointer"
                   >
                     <FiPlus size={13} />
                   </button>
@@ -592,20 +469,13 @@ export default function AdminSesi() {
 
               {/* Submit Button */}
               <div className="md:col-span-3">
-                <button
-                  type="button"
-                  onClick={handleAddSession}
-                  className="w-full py-2.5 px-4 bg-yellow-400 hover:bg-yellow-300 text-ink-900 font-bold text-xs rounded-xl shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <FiPlus size={14} />
-                  <span>Catat Sesi ({formatRupiah(calculatedSessionPrice)})</span>
-                </button>
+                <Btn variant="primary" icon={FiPlus} onClick={handleAddSession} className="w-full">Catat Sesi ({formatRupiah(calculatedSessionPrice)})</Btn>
               </div>
             </div>
           </div>
 
           {/* Sessions Table */}
-          <div className="bg-white border border-line rounded-2xl overflow-hidden shadow-xs">
+          <div className="bg-white border border-line rounded-xl overflow-hidden">
             <div className="p-4 border-b border-line flex items-center justify-between">
               <h3 className="font-heading font-bold text-sm text-ink-900">
                 Riwayat Sesi Terdata ({selectedEvent.sessions?.length || 0})
@@ -689,7 +559,7 @@ export default function AdminSesi() {
       {/* TAB 2: SESSION KRU */}
       {activeTab === 'crew' && (
         <div className="space-y-6">
-          <div className="bg-white border border-line rounded-2xl p-6 shadow-xs space-y-5">
+          <div className="bg-white border border-line rounded-xl p-6 space-y-5">
             <h3 className="font-heading font-bold text-base text-ink-900 pb-3 border-b border-line">
               Session Kru Fotografer & Operator
             </h3>
@@ -711,22 +581,8 @@ export default function AdminSesi() {
                   {crewInputUrl}
                 </p>
                 <div className="flex items-center gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => handleCopy(crewInputUrl, 'crew_input')}
-                    className="px-3 py-1.5 bg-white border border-line text-xs font-semibold text-ink-700 rounded-lg hover:bg-yellow-50 transition flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <FiCopy size={13} />
-                    <span>Salin Link Kru</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openExternal(crewInputUrl)}
-                    className="px-3 py-1.5 bg-yellow-400 text-xs font-bold text-ink-900 rounded-lg hover:bg-yellow-300 transition flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <FiExternalLink size={13} />
-                    <span>Buka Kru Input</span>
-                  </button>
+                  <Btn variant="secondary" icon={FiCopy} onClick={() => handleCopy(crewInputUrl, 'crew_input')} className="shrink-0">Salin Link Kru</Btn>
+                  <Btn variant="primary" icon={FiExternalLink} onClick={() => openExternal(crewInputUrl)} className="shrink-0">Buka Kru Input</Btn>
                 </div>
               </div>
             </div>
@@ -737,14 +593,7 @@ export default function AdminSesi() {
                 <h4 className="font-heading font-bold text-sm text-ink-900">
                   Skema Harga & Bagi Hasil ({isPercent ? 'Mode Persentase' : 'Mode Voucher'})
                 </h4>
-                <button
-                  type="button"
-                  onClick={handleOpenConfig}
-                  className="h-11 px-3.5 inline-flex items-center gap-1.5 text-sm font-bold text-ink-900 bg-white hover:bg-yellow-50 rounded-xl border border-line transition cursor-pointer"
-                >
-                  <FiSettings size={15} />
-                  Ubah
-                </button>
+                <Btn variant="secondary" icon={FiSettings} onClick={handleOpenConfig} className="shrink-0">Ubah</Btn>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
@@ -808,7 +657,7 @@ export default function AdminSesi() {
       {/* TAB 3: LIVE CUSTOMER */}
       {activeTab === 'customer' && (
         <div className="space-y-6">
-          <div className="bg-white border border-line rounded-2xl p-6 shadow-xs space-y-5">
+          <div className="bg-white border border-line rounded-xl p-6 space-y-5">
             <h3 className="font-heading font-bold text-base text-ink-900 pb-3 border-b border-line">
               Live Album Customer & Countdown
             </h3>
@@ -819,22 +668,8 @@ export default function AdminSesi() {
                 {liveCustomerUrl}
               </p>
               <div className="flex items-center gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => handleCopy(liveCustomerUrl, 'live_album')}
-                  className="px-3 py-1.5 bg-white border border-line text-xs font-semibold text-ink-700 rounded-lg hover:bg-yellow-50 transition flex items-center gap-1.5 cursor-pointer"
-                >
-                  <FiCopy size={13} />
-                  <span>Salin Link Tamu</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openExternal(liveCustomerUrl)}
-                  className="px-3 py-1.5 bg-yellow-400 text-xs font-bold text-ink-900 rounded-lg hover:bg-yellow-300 transition flex items-center gap-1.5 cursor-pointer"
-                >
-                  <FiExternalLink size={13} />
-                  <span>Buka Live Tamu</span>
-                </button>
+                <Btn variant="secondary" icon={FiCopy} onClick={() => handleCopy(liveCustomerUrl, 'live_album')} className="shrink-0">Salin Link Tamu</Btn>
+                <Btn variant="primary" icon={FiExternalLink} onClick={() => openExternal(liveCustomerUrl)} className="shrink-0">Buka Live Tamu</Btn>
               </div>
             </div>
 
@@ -846,13 +681,7 @@ export default function AdminSesi() {
                     {selectedEvent.drive_url}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => openExternal(selectedEvent.drive_url)}
-                  className="px-3 py-1.5 bg-yellow-400 text-xs font-bold text-ink-900 rounded-lg hover:bg-yellow-300 transition shrink-0 ml-3"
-                >
-                  Buka Folder
-                </button>
+                <Btn variant="primary" icon={FiExternalLink} onClick={() => openExternal(selectedEvent.drive_url)} className="shrink-0 ml-3">Buka Folder</Btn>
               </div>
             )}
           </div>

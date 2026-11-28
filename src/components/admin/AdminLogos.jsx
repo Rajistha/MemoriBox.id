@@ -4,361 +4,200 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import toast from 'react-hot-toast';
-import { FiTrash2, FiUpload, FiImage, FiPlus, FiX, FiEdit2, FiExternalLink, FiBriefcase } from 'react-icons/fi';
+import { FiTrash2, FiUpload, FiPlus, FiEdit2, FiExternalLink, FiBriefcase } from 'react-icons/fi';
+import ErrorState from '@/components/ui/ErrorState';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { useModal } from '@/components/ui/ModalProvider';
+import { PageHeader, Btn, Field, IconButton, EmptyBlock, ModalForm, FormGroup } from '@/components/admin/PhotoboxUi';
 
+const MAX_FILE = 5 * 1024 * 1024; // 5 MB
+
+/** Form tambah / ubah logo klien (isi modal). */
+function LogoForm({ logo, onCancel, onSaved }) {
+  const fileInputRef = useRef(null);
+  const [file, setFile] = useState(null);
+  const [localPreview, setLocalPreview] = useState('');
+  const [clientName, setClientName] = useState(logo?.client_name || '');
+  const [instagramUrl, setInstagramUrl] = useState(logo?.instagram_url || '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  // Pratinjau file baru; URL dilepas saat file berganti atau form ditutup agar tidak bocor memori.
+  useEffect(() => {
+    if (!file) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setLocalPreview('');
+      return undefined;
+    }
+    const url = URL.createObjectURL(file);
+    setLocalPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  const preview = localPreview || logo?.logo_url || '';
+
+  const handleFileChange = (e) => {
+    const selected = e.target.files?.[0];
+    if (!selected) return;
+    if (selected.size > MAX_FILE) {
+      setError('Ukuran file maksimal 5MB.');
+      return;
+    }
+    setError('');
+    setFile(selected);
+  };
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!clientName.trim()) return setError('Nama klien wajib diisi.');
+    if (!logo && !file) return setError('Pilih file logo terlebih dahulu.');
+    setError('');
+    setBusy(true);
+    try {
+      let publicUrl = logo?.logo_url || '';
+      if (file) {
+        const fileExt = file.name ? file.name.split('.').pop() : 'png';
+        const fileName = `logo_${Date.now()}.${fileExt}`;
+        const { error: uploadError } = await supabase.storage.from('logos').upload(fileName, file);
+        if (uploadError) throw uploadError;
+        publicUrl = supabase.storage.from('logos').getPublicUrl(fileName).data.publicUrl;
+      }
+      const payload = { client_name: clientName.trim(), logo_url: publicUrl, instagram_url: instagramUrl.trim() };
+      if (logo) {
+        const { error: updateError } = await supabase.from('client_logos').update(payload).eq('id', logo.id);
+        if (updateError) throw updateError;
+        toast.success('Logo klien diperbarui');
+        onSaved({ ...logo, ...payload });
+      } else {
+        const { data, error: insertError } = await supabase.from('client_logos').insert([payload]).select().single();
+        if (insertError) throw insertError;
+        toast.success('Logo klien ditambahkan');
+        onSaved(data);
+      }
+    } catch (err) {
+      setError(err?.message || 'Gagal menyimpan logo.');
+      setBusy(false);
+    }
+  };
+
+  return (
+    <ModalForm title={logo ? 'Ubah Logo' : 'Tambah Logo'} subtitle="Logo klien dan mitra yang tampil di situs publik." onSubmit={submit} onCancel={onCancel} busy={busy} saveLabel="Simpan logo" error={error}>
+      <FormGroup title="File logo" description="PNG transparan disarankan. Maksimal 5MB.">
+        <input type="file" ref={fileInputRef} accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={handleFileChange} className="hidden" />
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          className="w-full border border-dashed border-ink-300 hover:border-yellow-500 hover:bg-yellow-50/50 rounded-xl p-5 text-center transition flex flex-col items-center justify-center gap-2 bg-bg cursor-pointer min-h-32"
+          aria-label="Pilih file logo"
+        >
+          {preview ? (
+            <img src={preview} alt="Pratinjau logo" className="h-24 object-contain" />
+          ) : (
+            <>
+              <span className="size-10 rounded-lg bg-yellow-100 text-yellow-800 flex items-center justify-center">
+                <FiUpload size={18} aria-hidden="true" />
+              </span>
+              <span className="text-sm font-medium text-ink-700">Pilih logo</span>
+            </>
+          )}
+          {preview && <span className="text-xs font-bold text-yellow-800">Ganti file</span>}
+        </button>
+      </FormGroup>
+      <Field label="Nama klien / brand *" value={clientName} onChange={(e) => setClientName(e.target.value)} placeholder="Misal: Bank Mandiri, Telkom, Tokopedia" autoFocus />
+      <Field label="Tautan profil / Instagram (opsional)" type="url" value={instagramUrl} onChange={(e) => setInstagramUrl(e.target.value)} placeholder="https://instagram.com/nama_klien" inputMode="url" />
+    </ModalForm>
+  );
+}
 
 export default function AdminLogos() {
+  const { confirm, open } = useModal();
   const [logos, setLogos] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [uploading, setUploading] = useState(false);
-  const fileInputRef = useRef(null);
+  const [loadError, setLoadError] = useState(false);
 
-  // Form states
-  const [file, setFile] = useState(null);
-  const [previewUrl, setPreviewUrl] = useState('');
-  const [clientName, setClientName] = useState('');
-  const [instagramUrl, setInstagramUrl] = useState('');
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingLogo, setEditingLogo] = useState(null);
-  const [logoToDelete, setLogoToDelete] = useState(null);
-
-  const fetchLogos = async (isRefresh = false) => {
-    if (isRefresh) setLoading(true);
+  const fetchLogos = async () => {
+    setLoading(true);
+    setLoadError(false);
     try {
-      const { data, error } = await supabase
-        .from('client_logos')
-        .select('id, client_name, logo_url, instagram_url, created_at')
-        .order('created_at', { ascending: false });
-
+      const { data, error } = await supabase.from('client_logos').select('id, client_name, logo_url, instagram_url, created_at').order('created_at', { ascending: false });
       if (error) throw error;
       setLogos(data || []);
     } catch (error) {
-      console.warn('Logos DB fallback:', error);
-      toast.error('Gagal memuat logo dari database');
-      setLogos([]);
+      console.warn('Logos load error:', error);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    let ignore = false;
-    async function init() {
-      await fetchLogos(false);
-    }
-    init();
-    return () => {
-      ignore = true;
+    const init = async () => {
+      await fetchLogos();
     };
+    init();
   }, []);
 
-  const handleFileChange = (e) => {
-    const selected = e.target.files[0];
-    if (selected) {
-      if (selected.size > 5 * 1024 * 1024) {
-        toast.error('Ukuran file maksimal 5MB');
-        return;
-      }
-      setFile(selected);
-      setPreviewUrl(URL.createObjectURL(selected));
-    }
-  };
-
-  const openAddModal = (logo = null) => {
-    if (logo) {
-      setEditingLogo(logo);
-      setClientName(logo.client_name);
-      setInstagramUrl(logo.instagram_url || '');
-      setPreviewUrl(logo.logo_url);
-      setFile(null);
-    } else {
-      setEditingLogo(null);
-      setClientName('');
-      setInstagramUrl('');
-      setPreviewUrl('');
-      setFile(null);
-    }
-    setIsModalOpen(true);
-  };
-
-  const closeAddModal = () => {
-    setIsModalOpen(false);
-    setEditingLogo(null);
-    setFile(null);
-    setPreviewUrl('');
-  };
-
-  const handleSave = async (e) => {
-    e.preventDefault();
-    if (!clientName) {
-      toast.error('Nama klien wajib diisi!');
-      return;
-    }
-    if (!editingLogo && !file && !previewUrl) {
-      toast.error('Pilih file logo terlebih dahulu!');
-      return;
-    }
-
-    setUploading(true);
-    try {
-      let publicUrl = editingLogo ? editingLogo.logo_url : previewUrl;
-
-      if (file) {
-        const fileExt = file.name ? file.name.split('.').pop() : 'png';
-        const fileName = `logo_${Date.now()}.${fileExt}`;
-
-        const { error: uploadError } = await supabase.storage.from('logos').upload(fileName, file);
-        if (uploadError) throw uploadError;
-        const { data: publicUrlData } = supabase.storage.from('logos').getPublicUrl(fileName);
-        publicUrl = publicUrlData.publicUrl;
-      }
-
-      if (editingLogo) {
-        const { error: updateError } = await supabase
-          .from('client_logos')
-          .update({ client_name: clientName, logo_url: publicUrl, instagram_url: instagramUrl })
-          .eq('id', editingLogo.id);
-        if (updateError) throw updateError;
-
-        setLogos((prev) =>
-          prev.map((l) =>
-            l.id === editingLogo.id
-              ? { ...l, client_name: clientName, logo_url: publicUrl, instagram_url: instagramUrl }
-              : l
-          )
-        );
-        toast.success('Logo klien diperbarui!');
-      } else {
-        const { data: inserted, error: insertError } = await supabase
-          .from('client_logos')
-          .insert([{ client_name: clientName, logo_url: publicUrl, instagram_url: instagramUrl }])
-          .select()
-          .single();
-        if (insertError) throw insertError;
-
-        setLogos((prev) => [inserted, ...prev]);
-        toast.success('Logo klien ditambahkan!');
-      }
-      closeAddModal();
-    } catch (error) {
-      toast.error('Gagal menyimpan logo: ' + (error.message || 'Error'));
-    } finally {
-      setUploading(false);
-    }
-  };
-
-  const confirmDelete = async () => {
-    if (!logoToDelete) return;
-    try {
-      const { error: deleteError } = await supabase.from('client_logos').delete().eq('id', logoToDelete.id);
-      if (deleteError) throw deleteError;
-      setLogos((prev) => prev.filter((l) => l.id !== logoToDelete.id));
-      toast.success('Logo klien dihapus!');
-      setLogoToDelete(null);
-    } catch (error) {
+  const handleDelete = async (logo) => {
+    const ok = await confirm({
+      title: 'Hapus logo ini?',
+      message: `Logo "${logo.client_name}" akan dihapus dari daftar partner.`,
+      confirmText: 'Hapus',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    const { error } = await supabase.from('client_logos').delete().eq('id', logo.id);
+    if (error) {
       toast.error('Gagal menghapus logo');
+      return;
     }
+    setLogos((prev) => prev.filter((l) => l.id !== logo.id));
+    toast.success('Logo klien dihapus');
   };
+
+  const handleSaved = (saved) => {
+    setLogos((prev) => (prev.some((l) => l.id === saved.id) ? prev.map((l) => (l.id === saved.id ? saved : l)) : [saved, ...prev]));
+  };
+
+  // Form tambah/ubah logo tampil sebagai modal (bottom sheet di layar sempit).
+  const openForm = (logo) =>
+    open((close) => <LogoForm logo={logo} onCancel={close} onSaved={(saved) => { handleSaved(saved); close(); }} />, { size: 'md' });
 
   return (
-    <div className="space-y-6 max-w-6xl">
-      {/* Top Banner */}
-      <div className="bg-white border border-line rounded-2xl p-6 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-bold text-ink-900 font-heading">
-            Logo Mitra
-          </h2>
-        </div>
-        <button
-          type="button"
-          onClick={() => openAddModal()}
-          className="bg-yellow-400 hover:bg-yellow-300 text-ink-900 font-bold text-xs sm:text-sm py-2.5 px-4 rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 shrink-0 cursor-pointer"
-        >
-          <FiPlus size={18} />
-          <span>Tambah Logo Baru</span>
-        </button>
-      </div>
+    <div className="space-y-4 pb-24 lg:pb-0">
+      <PageHeader title="Logo Mitra" subtitle="Logo klien dan mitra yang tampil di situs publik." actions={<Btn icon={FiPlus} onClick={() => openForm(null)} className="shrink-0">Tambah Logo</Btn>} />
 
-      {/* Grid Display */}
-      {loading ? (
-        <div className="flex justify-center py-24">
-          <div className="w-9 h-9 border-3 border-yellow-400 border-t-transparent rounded-full animate-spin" />
-        </div>
-      ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-          {logos.map((logo) => (
-            <div
-              key={logo.id}
-              className="group relative bg-white border border-line rounded-2xl p-4 flex flex-col items-center justify-center text-center hover:shadow-md hover:border-ink-300 transition-all shadow-xs"
-            >
-              <div className="w-20 h-20 rounded-xl bg-bg border border-line flex items-center justify-center p-2 mb-3 overflow-hidden">
-                <img
-                  src={logo.logo_url}
-                  alt={logo.client_name}
-                  className="max-h-full max-w-full object-contain grayscale group-hover:grayscale-0 transition-all duration-300"
-                />
-              </div>
-
-              <h4 className="font-bold text-xs sm:text-sm text-ink-900 truncate max-w-full font-heading">
-                {logo.client_name}
-              </h4>
-
-              {logo.instagram_url && (
-                <a
-                  href={logo.instagram_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-xs text-yellow-700 font-semibold hover:underline mt-1 flex items-center gap-1"
-                >
-                  Instagram <FiExternalLink size={10} />
-                </a>
-              )}
-
-              {/* Action buttons on hover */}
-              <div className="absolute top-2 right-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                <button
-                  type="button"
-                  onClick={() => openAddModal(logo)}
-                  className="p-1.5 rounded-lg bg-bg border border-line text-ink-700 hover:bg-yellow-50 transition shadow-2xs cursor-pointer"
-                  title="Edit"
-                >
-                  <FiEdit2 size={13} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLogoToDelete(logo)}
-                  className="p-1.5 rounded-lg bg-red-50 border border-red-200 text-red-600 hover:bg-red-100 transition shadow-2xs cursor-pointer"
-                  title="Hapus"
-                >
-                  <FiTrash2 size={13} />
-                </button>
-              </div>
-            </div>
+      {loadError ? (
+        <ErrorState title="Gagal memuat logo" onRetry={fetchLogos} />
+      ) : loading ? (
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3" aria-busy="true">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <Skeleton key={i} className="h-40" />
           ))}
         </div>
-      )}
-
-      {/* Add / Edit Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-900/40 backdrop-blur-xs">
-          <div className="bg-white border border-line rounded-2xl p-6 w-full max-w-md shadow-xl space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-line">
-              <h3 className="font-bold text-base text-ink-900 font-heading">
-                {editingLogo ? 'Edit Logo Klien' : 'Tambah Logo Klien Baru'}
-              </h3>
-              <button
-                type="button"
-                onClick={closeAddModal}
-                className="p-1 rounded-lg text-ink-500 hover:text-ink-700"
-              >
-                <FiX size={18} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSave} className="space-y-3.5 text-xs">
-              <div>
-                <label className="block font-semibold text-ink-700 mb-1">Pilih File Logo</label>
-                <input
-                  type="file"
-                  ref={fileInputRef}
-                  accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                  onChange={handleFileChange}
-                  className="hidden"
-                />
-                <div
-                  onClick={() => fileInputRef.current?.click()}
-                  className="border border-dashed border-ink-300 hover:border-yellow-400 hover:bg-yellow-50/50 rounded-xl p-4 text-center cursor-pointer transition flex flex-col items-center justify-center gap-2 bg-bg"
-                >
-                  {previewUrl ? (
-                    <img src={previewUrl} alt="Logo Preview" className="h-20 object-contain" />
-                  ) : (
-                    <>
-                      <div className="p-3 bg-yellow-100 rounded-xl text-yellow-800">
-                        <FiUpload size={20} />
-                      </div>
-                      <span className="text-ink-700 font-medium">Pilih logo (PNG transparan disarankan)</span>
-                    </>
-                  )}
-                </div>
+      ) : logos.length === 0 ? (
+        <EmptyBlock icon={FiBriefcase} title="Belum ada logo" text='Klik "Tambah Logo" untuk menambahkan logo klien pertama.' />
+      ) : (
+        <ul className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+          {logos.map((logo) => (
+            <li key={logo.id} className="bg-white border border-line rounded-xl p-4 flex flex-col items-center text-center min-w-0">
+              <div className="size-20 rounded-lg bg-bg border border-line flex items-center justify-center p-2 mb-3 overflow-hidden">
+                <img src={logo.logo_url} alt={logo.client_name} className="max-h-full max-w-full object-contain" />
               </div>
-
-              <div>
-                <label className="block font-semibold text-ink-700 mb-1">Nama Klien / Brand</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Misal: Bank Mandiri, Telkom, Tokopedia"
-                  value={clientName}
-                  onChange={(e) => setClientName(e.target.value)}
-                  className="w-full bg-white border border-line rounded-xl px-3 py-2 text-ink-900 text-xs focus:outline-none focus:ring-2 focus:ring-yellow-400/20 focus:border-yellow-400 transition"
-                />
+              <p className="font-bold text-sm text-ink-900 truncate max-w-full font-heading">{logo.client_name}</p>
+              {logo.instagram_url ? (
+                <a href={logo.instagram_url} target="_blank" rel="noreferrer" className="text-xs text-yellow-800 font-semibold hover:underline mt-1 inline-flex items-center gap-1">
+                  Instagram <FiExternalLink size={10} aria-hidden="true" />
+                </a>
+              ) : (
+                <span className="text-xs text-ink-300 mt-1">Tanpa tautan</span>
+              )}
+              <div className="mt-2 flex items-center">
+                <IconButton icon={FiEdit2} label={`Ubah logo ${logo.client_name}`} onClick={() => openForm(logo)} />
+                <IconButton icon={FiTrash2} label={`Hapus logo ${logo.client_name}`} tone="danger" onClick={() => handleDelete(logo)} />
               </div>
-
-              <div>
-                <label className="block font-semibold text-ink-700 mb-1">
-                  Tautan Profil / Instagram (Opsional)
-                </label>
-                <input
-                  type="url"
-                  placeholder="https://instagram.com/nama_klien"
-                  value={instagramUrl}
-                  onChange={(e) => setInstagramUrl(e.target.value)}
-                  className="w-full bg-white border border-line rounded-xl px-3 py-2 text-ink-900 text-xs focus:outline-none focus:ring-2 focus:ring-yellow-400/20 focus:border-yellow-400 transition"
-                />
-              </div>
-
-              <div className="flex gap-2.5 pt-2">
-                <button
-                  type="button"
-                  onClick={closeAddModal}
-                  className="flex-1 py-2.5 px-4 text-xs font-semibold text-ink-700 bg-white hover:bg-bg border border-line rounded-xl transition-colors cursor-pointer"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={uploading}
-                  className="flex-1 py-2.5 px-4 text-xs font-bold bg-yellow-400 hover:bg-yellow-300 text-ink-900 rounded-xl shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
-                >
-                  {uploading ? 'Menyimpan...' : 'Simpan Logo'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Delete Confirmation Modal */}
-      {logoToDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-900/40 backdrop-blur-xs">
-          <div className="bg-white border border-line rounded-2xl p-6 w-full max-w-sm shadow-xl space-y-4 text-center">
-            <div className="w-11 h-11 rounded-xl bg-red-50 border border-red-100 text-red-600 flex items-center justify-center mx-auto">
-              <FiTrash2 size={20} />
-            </div>
-            <div>
-              <h4 className="font-bold text-base text-ink-900 font-heading">Hapus Logo Ini?</h4>
-              <p className="text-xs text-ink-500 mt-1 font-medium">
-                Logo &ldquo;{logoToDelete.client_name}&rdquo; akan dihapus dari daftar partner.
-              </p>
-            </div>
-            <div className="flex gap-2.5 pt-2">
-              <button
-                type="button"
-                onClick={() => setLogoToDelete(null)}
-                className="flex-1 py-2.5 px-4 text-xs font-semibold text-ink-700 bg-white hover:bg-bg border border-line rounded-xl transition-colors cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={confirmDelete}
-                className="flex-1 py-2.5 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer"
-              >
-                Hapus
-              </button>
-            </div>
-          </div>
-        </div>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
-import { isAliasHostname } from '@/lib/domains';
+import { isAliasHostname, isLegacyHost, legacyRedirectUrl, ROOT_DOMAIN, SUBDOMAIN_LABEL } from '@/lib/domains';
 import { updateSession } from '@/lib/supabase/proxy';
 
+// Ranah internal (folder sites/<nama>). Label subdomainnya ada di SUBDOMAIN_LABEL (bio-link memakai subdomain 'bio').
 const SUBDOMAINS = ['queue', 'live', 'link', 'app'];
 const LOCAL_APP_PATHS = ['/sesi', '/queue', '/short'];
 
@@ -15,6 +16,28 @@ export async function proxy(request) {
     return new NextResponse('Not Found', { status: 404 });
   }
 
+  // Host lama (domain sementara) dialihkan permanen ke domain baru setelah ROOT_DOMAIN diganti ke domain .id.
+  if (isLegacyHost(host)) {
+    const moved = legacyRedirectUrl(path, request.nextUrl.search);
+    if (moved) return NextResponse.redirect(moved, 308);
+  }
+
+  // Alamat lama link.<domain> dialihkan permanen ke bio.<domain>.
+  if (host === `link.${ROOT_DOMAIN}`) {
+    const target = request.nextUrl.clone();
+    target.host = `${SUBDOMAIN_LABEL.link}.${ROOT_DOMAIN}`;
+    target.port = '';
+    return NextResponse.redirect(target, 308);
+  }
+
+  // www.<domain> dialihkan ke domain utama agar tidak ada konten ganda.
+  if (host === `www.${ROOT_DOMAIN}`) {
+    const target = request.nextUrl.clone();
+    target.host = ROOT_DOMAIN;
+    target.port = '';
+    return NextResponse.redirect(target, 308);
+  }
+
   // Admin hanya di app.memoribox.id: alamat lama spanel.* dialihkan ke app.* dengan jalur yang sama.
   if (host.startsWith('spanel.')) {
     const target = request.nextUrl.clone();
@@ -24,7 +47,8 @@ export async function proxy(request) {
   }
 
   // 2. Tentukan ranah dari subdomain (memoribox.id atau *.localhost)
-  let site = SUBDOMAINS.find((name) => host.startsWith(name + '.'));
+  // Dicocokkan PERSIS dengan <nama>.<domain induk> atau <nama>.localhost, bukan sekadar berawalan, agar host asing tidak ikut diarahkan.
+  let site = SUBDOMAINS.find((name) => host === `${SUBDOMAIN_LABEL[name]}.${ROOT_DOMAIN}` || host === `${SUBDOMAIN_LABEL[name]}.localhost`);
 
   // 3. Mode localhost tanpa subdomain: alias path untuk memudahkan development
   // Alamat *.vercel.app tidak punya subdomain, jadi memakai alias jalur seperti localhost.

@@ -24,6 +24,17 @@ import {
   FiExternalLink,
   FiMapPin,
   FiUser,
+  FiBarChart2,
+  FiGrid,
+  FiList,
+  FiLayout,
+  FiSmile,
+  FiMonitor,
+  FiCpu,
+  FiTrendingUp,
+  FiActivity,
+  FiPercent,
+  FiBox,
 } from 'react-icons/fi';
 
 // Penamaan 1 kata tepat per section dan per item (sesuai instruksi: 'penamaan di sidebar pakai 1 kata aja')
@@ -34,7 +45,24 @@ export const NAV_SECTIONS = [
     items: [
       { id: 'schedule', label: 'Jadwal', icon: FiCalendar },
       { id: 'finance_invoice', label: 'Invoice', icon: FiFileText },
+      { id: 'bagihasil', label: 'Bagi Hasil', icon: FiPercent },
       { id: 'finance', label: 'Kas', icon: FiDollarSign },
+    ],
+  },
+  {
+    // Pintu masuk ke area Photobox yang punya sidebar sendiri (lihat PHOTOBOX_NAV_SECTIONS).
+    id: 'photobox_entry',
+    title: 'Photobox',
+    items: [{ id: 'photobox', label: 'Mimo Apps', icon: FiBox }],
+  },
+  {
+    id: 'apps',
+    title: 'Aplikasi',
+    items: [
+      { id: 'queue', label: 'Antrean', icon: FiUsers },
+      { id: 'sesi', label: 'Sesi', icon: FiCamera },
+      { id: 'links', label: 'Tautan', icon: FiLink },
+      { id: 'short', label: 'Shortlink', icon: FiScissors },
     ],
   },
   {
@@ -50,23 +78,42 @@ export const NAV_SECTIONS = [
     ],
   },
   {
-    id: 'apps',
-    title: 'Aplikasi',
-    items: [
-      { id: 'queue', label: 'Antrean', icon: FiUsers },
-      { id: 'sesi', label: 'Sesi', icon: FiCamera },
-      { id: 'links', label: 'Tautan', icon: FiLink },
-      { id: 'short', label: 'Shortlink', icon: FiScissors },
-    ],
-  },
-  {
     id: 'system',
     title: 'Sistem',
     items: [
-      { id: 'usage', label: 'Server', icon: FiServer },
+      { id: 'usage', label: 'Server Web', icon: FiServer },
+      { id: 'serverapp', label: 'Server Apps', icon: FiCpu },
     ],
   },
 ];
+
+// Sidebar khusus area Photobox: tampil menggantikan sidebar utama saat tab Photobox dibuka.
+export const PHOTOBOX_NAV_SECTIONS = [
+  {
+    id: 'photobox',
+    title: 'Photobox',
+    items: [
+      { id: 'photobox', label: 'Ringkasan', icon: FiBarChart2 },
+      { id: 'cabang', label: 'Cabang', icon: FiGrid },
+      { id: 'transaksi', label: 'Transaksi', icon: FiList },
+      { id: 'laporan', label: 'Laporan', icon: FiTrendingUp },
+      { id: 'analisis', label: 'Analisis', icon: FiActivity },
+    ],
+  },
+  {
+    id: 'photobox_media',
+    title: 'Materi',
+    items: [
+      { id: 'template', label: 'Template', icon: FiLayout },
+      { id: 'sticker', label: 'Sticker', icon: FiSmile },
+      { id: 'splash', label: 'Splash', icon: FiMonitor },
+      { id: 'voucher', label: 'Voucher', icon: FiTag },
+    ],
+  },
+];
+
+export const PHOTOBOX_ITEMS = PHOTOBOX_NAV_SECTIONS.flatMap((s) => s.items);
+export const isPhotoboxTab = (tab) => PHOTOBOX_ITEMS.some((i) => i.id === tab);
 
 export const ADMIN_MENU_ITEMS = NAV_SECTIONS.flatMap((s) => s.items);
 
@@ -79,14 +126,21 @@ export default function AdminSidebar({
 }) {
   const [openSections, setOpenSections] = useState({
     finance: true,
-    content: true,
+    // Konten tertutup secara bawaan (dibuka dengan klik judul), kecuali halaman aktif berada di dalamnya.
+    content: NAV_SECTIONS.find((s) => s.id === 'content').items.some((i) => i.id === activeTab),
     apps: true,
+    photobox: true,
+    photobox_entry: true,
+    photobox_media: true,
     system: true,
   });
 
   const toggleSection = (sectionId) => {
     setOpenSections((prev) => ({ ...prev, [sectionId]: !prev[sectionId] }));
   };
+
+  const inPhotobox = isPhotoboxTab(activeTab);
+  const sections = inPhotobox ? PHOTOBOX_NAV_SECTIONS : NAV_SECTIONS;
 
   const isTabActive = (item) => {
     if (item.id === 'finance') {
@@ -132,26 +186,39 @@ export default function AdminSidebar({
       </div>
 
       {/* Navigation Links Scrollable */}
-      <nav className="flex-1 min-h-0 overflow-y-auto p-3 space-y-2 bg-bg">
-        {/* Dashboard Standalone Button */}
-        <button
-          type="button"
-          onClick={() => {
-            onSelectTab('dashboard');
-            if (onCloseDrawer) onCloseDrawer();
-          }}
-          className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs font-semibold cursor-pointer transition-all ${
-            activeTab === 'dashboard'
-              ? 'bg-yellow-400 text-ink-900 font-bold shadow-xs'
-              : 'text-ink-700 hover:bg-white hover:text-ink-900'
-          }`}
-        >
-          <FiPieChart size={16} className={activeTab === 'dashboard' ? 'text-ink-900' : 'text-ink-500'} />
-          <span>Dashboard</span>
-        </button>
+      <nav className="flex-1 min-h-0 overflow-y-auto p-3 space-y-2 bg-white">
+        {inPhotobox ? (
+          <button
+            type="button"
+            onClick={() => {
+              onSelectTab('dashboard');
+              if (onCloseDrawer) onCloseDrawer();
+            }}
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs font-semibold cursor-pointer transition-all text-ink-700 hover:bg-bg hover:text-ink-900 border border-line"
+          >
+            <FiArrowLeft size={16} className="text-ink-500" />
+            <span>Kembali ke panel</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              onSelectTab('dashboard');
+              if (onCloseDrawer) onCloseDrawer();
+            }}
+            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs font-semibold cursor-pointer transition-all ${
+              activeTab === 'dashboard'
+                ? 'bg-yellow-100 text-ink-900 font-bold'
+                : 'text-ink-700 hover:bg-bg hover:text-ink-900'
+            }`}
+          >
+            <FiPieChart size={16} className={activeTab === 'dashboard' ? 'text-ink-900' : 'text-ink-500'} />
+            <span>Dashboard</span>
+          </button>
+        )}
 
         {/* Section Accordions */}
-        {NAV_SECTIONS.map((section) => {
+        {sections.map((section) => {
           const isOpen = openSections[section.id] !== false;
           const hasActiveItem = section.items.some((item) => isTabActive(item));
 
@@ -191,7 +258,7 @@ export default function AdminSidebar({
                         onClick={() => {
                           if (onCloseDrawer) onCloseDrawer();
                         }}
-                        className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-left text-xs text-ink-700 hover:bg-white hover:text-ink-900 cursor-pointer font-medium border border-transparent hover:border-line/80 transition-all"
+                        className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-left text-xs text-ink-700 hover:bg-bg hover:text-ink-900 cursor-pointer font-medium border border-transparent hover:border-line/80 transition-all"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <Icon size={15} className="shrink-0 text-ink-500" />
@@ -214,8 +281,8 @@ export default function AdminSidebar({
                       }}
                       className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs font-semibold cursor-pointer transition-all ${
                         isActive
-                          ? 'bg-yellow-400 text-ink-900 font-bold shadow-xs'
-                          : 'text-ink-700 hover:bg-white hover:text-ink-900'
+                          ? 'bg-yellow-100 text-ink-900 font-bold'
+                          : 'text-ink-700 hover:bg-bg hover:text-ink-900'
                       }`}
                     >
                       <Icon size={15} className={`shrink-0 ${isActive ? 'text-ink-900' : 'text-ink-500'}`} />

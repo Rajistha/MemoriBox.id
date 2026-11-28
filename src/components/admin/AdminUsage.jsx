@@ -19,6 +19,7 @@ import { format, formatDistanceToNow } from 'date-fns';
 import { scanUnusedFiles, removeFiles } from '@/lib/storageCleanup';
 import toast from 'react-hot-toast';
 import { formatNumberWithDots } from '@/lib/utils';
+import { useModal } from '@/components/ui/ModalProvider';
 
 const LIMITS = {
   supabase: { db: 500 * 1024 ** 2, storage: 1024 ** 3, users: 50000 },
@@ -37,7 +38,7 @@ const fmtBytes = (n) => {
 const Meter = ({ label, used, limit, format: f = fmtBytes, icon }) => {
   const pct = limit ? Math.min(100, (used / limit) * 100) : 0;
   return (
-    <div className="bg-white border border-line rounded-2xl p-5 shadow-xs">
+    <div className="bg-white border border-line rounded-xl p-5">
       <div className="flex items-center justify-between mb-3">
         <span className="flex items-center gap-2 text-xs font-semibold text-ink-700">
           <span className="p-1 rounded-lg bg-yellow-100 text-yellow-800">{icon}</span>
@@ -68,7 +69,7 @@ export default function AdminUsage() {
   const [scanning, setScanning] = useState(false);
   const [scannedBucket, setScannedBucket] = useState('gallery');
   const [unusedFiles, setUnusedFiles] = useState([]);
-  const [cleanModalOpen, setCleanModalOpen] = useState(false);
+  const { confirm } = useModal();
   const [cleaning, setCleaning] = useState(false);
 
   const load = useCallback(async () => {
@@ -130,13 +131,23 @@ export default function AdminUsage() {
     }
   };
 
+  // Konfirmasi dulu lewat modal sebelum menghapus file yatim piatu (tidak bisa dibatalkan).
+  const handleAskClean = async () => {
+    const ok = await confirm({
+      title: 'Konfirmasi pembersihan',
+      message: `Yakin ingin menghapus ${unusedFiles.length} file yatim piatu di bucket "${scannedBucket}"? Aksi ini tidak dapat dibatalkan.`,
+      confirmText: 'Ya, bersihkan',
+      tone: 'danger',
+    });
+    if (ok) handleExecuteClean();
+  };
+
   const handleExecuteClean = async () => {
     setCleaning(true);
     try {
       await removeFiles(scannedBucket, unusedFiles);
       toast.success(`Berhasil membersihkan ${unusedFiles.length} file.`);
       setUnusedFiles([]);
-      setCleanModalOpen(false);
     } catch (err) {
       toast.error('Gagal menghapus file');
     } finally {
@@ -151,7 +162,7 @@ export default function AdminUsage() {
   return (
     <div className="space-y-6 max-w-6xl">
       {/* Top Banner */}
-      <div className="bg-white border border-line rounded-2xl p-6 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+      <div className="bg-white border border-line rounded-xl p-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-xl sm:text-2xl font-bold text-ink-900 font-heading">
             Server
@@ -161,7 +172,7 @@ export default function AdminUsage() {
           type="button"
           onClick={load}
           disabled={loading}
-          className="bg-yellow-400 hover:bg-yellow-300 text-ink-900 font-bold text-xs sm:text-sm py-2.5 px-4 rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 shrink-0 cursor-pointer disabled:opacity-50"
+          className="bg-yellow-400 hover:bg-yellow-300 text-ink-900 font-bold text-xs sm:text-sm py-2.5 px-4 rounded-xl transition-colors flex items-center justify-center gap-2 shrink-0 cursor-pointer disabled:opacity-50"
         >
           <FiRefreshCw className={loading ? 'animate-spin' : ''} />
           <span>Segarkan Status</span>
@@ -169,7 +180,7 @@ export default function AdminUsage() {
       </div>
 
       {loadError && (
-        <div className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-red-50 border border-red-200 text-sm text-danger" role="alert">
+        <div className="flex items-center justify-between gap-3 p-4 rounded-xl bg-red-50 border border-red-200 text-sm text-danger" role="alert">
           <span className="font-semibold">Statistik server belum tersedia: {loadError}</span>
           <button type="button" onClick={load} className="h-11 px-4 rounded-xl bg-white border border-red-200 font-bold text-xs shrink-0">
             Coba Lagi
@@ -192,7 +203,7 @@ export default function AdminUsage() {
 
       {/* Server & Buckets detail */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="bg-white border border-line rounded-2xl p-6 shadow-xs space-y-4">
+        <div className="bg-white border border-line rounded-xl p-6 space-y-4">
           <h3 className="font-bold text-sm text-ink-900 flex items-center gap-2 font-heading pb-3 border-b border-line">
             <FiActivity className="text-yellow-600" /> Spesifikasi Mesin Postgres
           </h3>
@@ -220,7 +231,7 @@ export default function AdminUsage() {
           </div>
         </div>
 
-        <div className="bg-white border border-line rounded-2xl p-6 shadow-xs space-y-4">
+        <div className="bg-white border border-line rounded-xl p-6 space-y-4">
           <h3 className="font-bold text-sm text-ink-900 flex items-center gap-2 font-heading pb-3 border-b border-line">
             <FiHardDrive className="text-yellow-600" /> Distribusi Storage per Bucket
           </h3>
@@ -249,7 +260,7 @@ export default function AdminUsage() {
       </div>
 
       {/* Storage Cleaner Subsystem */}
-      <div className="bg-white border border-line rounded-2xl p-6 shadow-xs space-y-4">
+      <div className="bg-white border border-line rounded-xl p-6 space-y-4">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-3 border-b border-line">
           <div>
             <h3 className="font-bold text-sm sm:text-base text-ink-900 flex items-center gap-2 font-heading">
@@ -274,7 +285,7 @@ export default function AdminUsage() {
               type="button"
               onClick={handleScanStorage}
               disabled={scanning}
-              className="bg-yellow-400 hover:bg-yellow-300 text-ink-900 font-bold text-xs py-2 px-3.5 rounded-xl shadow-xs transition-colors shrink-0 disabled:opacity-50 cursor-pointer"
+              className="bg-yellow-400 hover:bg-yellow-300 text-ink-900 font-bold text-xs py-2 px-3.5 rounded-xl transition-colors shrink-0 disabled:opacity-50 cursor-pointer"
             >
               {scanning ? 'Memindai...' : 'Pindai Bucket'}
             </button>
@@ -289,8 +300,8 @@ export default function AdminUsage() {
               </span>
               <button
                 type="button"
-                onClick={() => setCleanModalOpen(true)}
-                className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white font-semibold text-xs rounded-lg transition shadow-xs cursor-pointer"
+                onClick={handleAskClean}
+                className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white font-semibold text-xs rounded-lg transition cursor-pointer"
               >
                 Hapus Semua File Terdeteksi
               </button>
@@ -305,43 +316,6 @@ export default function AdminUsage() {
           </div>
         )}
       </div>
-
-      {/* Confirmation Modal */}
-      {cleanModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-900/40 backdrop-blur-xs">
-          <div className="bg-white border border-line rounded-2xl p-6 w-full max-w-sm shadow-xl space-y-4 text-center">
-            <div className="w-11 h-11 rounded-xl bg-red-50 border border-red-100 text-red-600 flex items-center justify-center mx-auto">
-              <FiTrash2 size={20} />
-            </div>
-            <div>
-              <h4 className="font-bold text-base text-ink-900 font-heading">
-                Konfirmasi Pembersihan
-              </h4>
-              <p className="text-xs text-ink-500 mt-1 font-medium">
-                Yakin ingin menghapus {unusedFiles.length} file yatim piatu di bucket &ldquo;{scannedBucket}&rdquo;?
-                Aksi ini tidak dapat dibatalkan.
-              </p>
-            </div>
-            <div className="flex gap-2.5 pt-2">
-              <button
-                type="button"
-                onClick={() => setCleanModalOpen(false)}
-                className="flex-1 py-2.5 px-4 text-xs font-semibold text-ink-700 bg-white hover:bg-bg border border-line rounded-xl transition-colors cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={handleExecuteClean}
-                disabled={cleaning}
-                className="flex-1 py-2.5 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-xs shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
-              >
-                {cleaning ? 'Menghapus...' : 'Ya, Bersihkan'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

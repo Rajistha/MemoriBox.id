@@ -37,7 +37,7 @@ export function WhatsAppModal({
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between pb-3 border-b border-line">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-yellow-100 text-yellow-800 flex items-center justify-center">
+          <div className="w-9 h-9 rounded-sm bg-yellow-100 text-yellow-800 flex items-center justify-center">
             <SiWhatsapp className="text-xl" />
           </div>
           <h3 className="font-heading font-bold text-lg text-ink-900">{title}</h3>
@@ -45,7 +45,7 @@ export function WhatsAppModal({
         <button
           type="button"
           onClick={() => onClose && onClose(false)}
-          className="size-11 -mr-2 flex items-center justify-center text-ink-500 hover:text-ink-900 rounded-lg hover:bg-yellow-50"
+          className="size-11 -mr-2 flex items-center justify-center text-ink-500 hover:text-ink-900 rounded-sm hover:bg-yellow-50"
           aria-label="Tutup"
         >
           <FiX className="text-lg" />
@@ -59,7 +59,7 @@ export function WhatsAppModal({
           rows={4}
           value={message}
           onChange={(e) => setMessage(e.target.value)}
-          className="w-full p-3 rounded-xl border border-line bg-yellow-50/30 text-ink-900 text-sm focus:outline-none focus:ring-2 focus:ring-yellow-500 transition leading-relaxed resize-none"
+          className="w-full p-3 rounded-sm border border-line bg-yellow-50/30 text-ink-900 text-sm focus:outline-none focus:ring-2 focus:ring-yellow-500 transition leading-relaxed resize-none"
         />
         {!number && <p className="text-xs text-danger font-medium">Nomor WhatsApp belum diatur. Salin teks lalu kirim manual.</p>}
       </div>

@@ -23,7 +23,7 @@ export function FloatingWhatsApp() {
         <button
           type="button"
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-          className="size-12 rounded-full bg-surface border border-line text-ink-900 shadow-float flex items-center justify-center hover:bg-yellow-50 transition"
+          className="size-12 rounded-sm bg-surface border border-line text-ink-900 shadow-float flex items-center justify-center hover:bg-yellow-50 transition"
           aria-label="Kembali ke atas"
         >
           <FiArrowUp className="text-lg" />
@@ -32,7 +32,7 @@ export function FloatingWhatsApp() {
       <button
         type="button"
         onClick={() => openWhatsApp(<WhatsAppModal />)}
-        className="size-14 rounded-full bg-yellow-500 text-ink-900 shadow-float flex items-center justify-center hover:bg-yellow-600 active:scale-95 transition"
+        className="size-14 rounded-sm bg-yellow-500 text-ink-900 shadow-float flex items-center justify-center hover:bg-yellow-400 active:bg-yellow-600 active:scale-90 transition anim-nudge"
         aria-label="Chat WhatsApp Memoribox"
       >
         <SiWhatsapp className="text-2xl" />

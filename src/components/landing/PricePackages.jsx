@@ -11,7 +11,7 @@ export function PricePackages({ packages = DEFAULT_PACKAGES }) {
   if (packages.length === 0) return null;
 
   return (
-    <section id="paket" className="py-16 md:py-24 bg-gray-50 border-y border-line">
+    <section id="paket" className="py-14 md:py-20 bg-gray-50 border-y border-line">
       <div className="max-w-6xl mx-auto px-4 sm:px-6">
         <SectionHeader
           eyebrow="Paket layanan"
@@ -23,19 +23,19 @@ export function PricePackages({ packages = DEFAULT_PACKAGES }) {
             const accent = accentOf(p.id);
             return (
               <Reveal as="li" key={p.id} delay={idx * 110} className="flex">
-                <article className="group flex flex-col w-full rounded-3xl bg-surface border border-line shadow-card overflow-hidden hover:shadow-float hover:-translate-y-1 transition duration-300">
-                  <div className={`h-1.5 ${accent.bar}`} aria-hidden="true" />
+                <article className="group flex flex-col w-full rounded-sm bg-surface border border-line overflow-hidden card-fx">
+                  <div className={`h-1 ${accent.bar}`} aria-hidden="true" />
                   <div className="p-6 flex flex-col flex-1">
                     <p className={`text-xs font-bold uppercase tracking-[0.14em] ${accent.label}`}>
                       {p.badge || 'Paket sewa'}
                     </p>
-                    <h3 className="mt-2 font-heading font-extrabold text-2xl text-ink-900">{p.label}</h3>
+                    <h3 className="mt-2 font-heading font-bold text-2xl tracking-tight text-ink-900">{p.label}</h3>
                     <p className="mt-2 text-sm text-ink-700 leading-relaxed">{p.tagline}</p>
 
                     <ul className="mt-4 space-y-2 text-sm text-ink-700">
                       {p.features.slice(0, 4).map((f) => (
                         <li key={f} className="flex items-start gap-2">
-                          <FiCheck className="mt-0.5 shrink-0 text-success" />
+                          <FiCheck className="mt-0.5 shrink-0 text-ink-900" />
                           <span>{f}</span>
                         </li>
                       ))}
@@ -43,10 +43,10 @@ export function PricePackages({ packages = DEFAULT_PACKAGES }) {
 
                     <div className="mt-auto pt-6">
                       <p className="text-xs font-semibold text-ink-500">Mulai dari</p>
-                      <p className="font-heading font-extrabold text-2xl text-ink-900">{formatRupiah(startFrom(p))}</p>
+                      <p className="font-heading font-bold text-2xl text-ink-900">{formatRupiah(startFrom(p))}</p>
                       <Link
                         href={`/paket/${p.id}`}
-                        className="mt-4 flex items-center justify-between h-12 px-5 rounded-full bg-white border border-ink-300 text-ink-900 text-sm font-bold group-hover:bg-yellow-500 group-hover:border-yellow-500 transition-colors"
+                        className="mt-4 flex items-center justify-between h-12 px-5 rounded-sm bg-white border border-ink-300 text-ink-900 text-sm font-bold group-hover:bg-yellow-500 group-hover:border-yellow-500 transition-colors"
                       >
                         Lihat detail {p.label}
                         <FiArrowRight />

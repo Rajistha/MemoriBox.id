@@ -20,12 +20,15 @@ import {
   DEFAULT_ITEM, newItemId, rowToDoc, docToRow, STATUS_LABEL, TAX_OPTIONS,
 } from '@/lib/invoiceUtils';
 import { useModal } from '@/components/ui/ModalProvider';
-import Button from '@/components/ui/Button';
-import Input from '@/components/ui/Input';
+import { Btn as Button, Field as Input } from '@/components/admin/PhotoboxUi';
+import { useUnsavedGuard } from '@/lib/useUnsavedGuard';
 import CustomListbox from '@/components/ui/CustomListbox';
 import DateField from '@/components/ui/DateField';
 import { Skeleton } from '@/components/ui/Skeleton';
 import InvoiceSheet from '@/components/admin/InvoiceSheet';
+import { exportSheetToPdf } from '@/lib/pdfExport';
+import usePanZoom from '@/lib/usePanZoom';
+import PanScrollbars from '@/components/ui/PanScrollbars';
 
 const A4_WIDTH = 794;
 const A4_HEIGHT = 1123;
@@ -33,7 +36,7 @@ const A4_HEIGHT = 1123;
 const labelCls = 'block text-xs font-bold text-ink-500 uppercase tracking-wider mb-1.5';
 const fieldCls =
   'w-full bg-surface border border-line rounded-xl px-3 py-2 text-sm text-ink-900 placeholder:text-ink-300 focus:outline-none focus:ring-2 focus:ring-yellow-500 focus:border-transparent transition';
-const cardCls = 'bg-surface p-4 sm:p-5 rounded-2xl border border-line shadow-card space-y-4';
+const cardCls = 'bg-surface p-4 sm:p-5 rounded-xl border border-line space-y-4';
 
 const QUO_STATUS = ['draft', 'sent', 'approved', 'declined'];
 const INV_STATUS = ['unpaid', 'partial', 'paid'];
@@ -182,63 +185,13 @@ const buildWaMessage = (doc) => {
   return msg;
 };
 
-// Render A4 -> PDF multi-halaman tanpa dialog cetak. Library dimuat lazy.
-async function exportSheetToPdf(filename) {
-  const node = document.getElementById('printable-document');
-  if (!node) throw new Error('Lembar dokumen tidak ditemukan');
-
-  const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
-    import('html2canvas-pro'),
-    import('jspdf'),
-  ]);
-
-  const canvas = await html2canvas(node, {
-    scale: 2,
-    useCORS: true,
-    allowTaint: false,
-    backgroundColor: '#ffffff',
-    logging: false,
-    windowWidth: A4_WIDTH,
-    onclone: (clonedDoc) => {
-      const el = clonedDoc.getElementById('printable-document');
-      if (el) {
-        el.style.transform = 'none';
-        el.style.boxShadow = 'none';
-        el.style.border = 'none';
-      }
-    },
-  });
-
-  const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
-  const pageW = pdf.internal.pageSize.getWidth();
-  const pageH = pdf.internal.pageSize.getHeight();
-  const slicePx = Math.round((canvas.width * pageH) / pageW);
-  const pages = Math.max(1, Math.ceil((canvas.height - 4) / slicePx));
-
-  for (let p = 0; p < pages; p++) {
-    const sy = p * slicePx;
-    const sh = Math.min(slicePx, canvas.height - sy);
-    const slice = document.createElement('canvas');
-    slice.width = canvas.width;
-    slice.height = sh;
-    const ctx = slice.getContext('2d');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, slice.width, slice.height);
-    ctx.drawImage(canvas, 0, sy, canvas.width, sh, 0, 0, canvas.width, sh);
-    if (p > 0) pdf.addPage();
-    pdf.addImage(slice.toDataURL('image/jpeg', 0.98), 'JPEG', 0, 0, pageW, (sh * pageW) / canvas.width, undefined, 'FAST');
-  }
-
-  pdf.save(filename);
-}
-
 function SegButton({ active, onClick, icon: Icon, children, badge }) {
   return (
     <button
       type="button"
       onClick={onClick}
       className={`flex items-center gap-1.5 px-3.5 h-10 rounded-lg text-xs font-bold transition-all cursor-pointer shrink-0 ${
-        active ? 'bg-yellow-500 text-ink-900 shadow-sm' : 'text-ink-700 hover:bg-yellow-50'
+        active ? 'bg-yellow-500 text-ink-900' : 'text-ink-700 hover:bg-yellow-50'
       }`}
     >
       {Icon && <Icon size={13} />}
@@ -404,11 +357,27 @@ export function AdminInvoice() {
     return () => ro.disconnect();
   }, [hasPreview, viewMode]);
 
-  const activeScale = useMemo(() => {
-    if (zoomMode === 'custom') return zoomLevel;
+  const fitScale = useMemo(() => {
     const available = Math.max(240, containerWidth - 24);
     return Math.min(1.05, Math.max(0.3, Number((available / A4_WIDTH).toFixed(3))));
-  }, [zoomMode, zoomLevel, containerWidth]);
+  }, [containerWidth]);
+  const activeScale = zoomMode === 'custom' ? zoomLevel : fitScale;
+
+  // Geser dengan seret, pinch 2 jari, dan Ctrl+roda; zoom manual mengalihkan mode ke 'custom'.
+  const handleScale = useCallback((s) => {
+    setZoomMode('custom');
+    setZoomLevel(s);
+  }, []);
+  const panZoom = usePanZoom({
+    viewportRef: previewContainerRef,
+    scale: activeScale,
+    onScale: handleScale,
+    fit: zoomMode === 'fit',
+    viewportWidth: containerWidth,
+    docWidth: A4_WIDTH,
+    docHeight,
+    max: 2,
+  });
 
   // Profil bisnis (rekening, syarat, identitas) dari menu Profil; dipakai sebagai isi awal dokumen baru.
   useEffect(() => {
@@ -496,6 +465,7 @@ export function AdminInvoice() {
   }, [loadHistory, snapshot]);
 
   const isDirty = () => snapshot(doc) !== baselineRef.current;
+  useUnsavedGuard(isDirty);
 
   const confirmDiscard = async () => {
     if (!isDirty()) return true;
@@ -728,7 +698,7 @@ export function AdminInvoice() {
   return (
     <div className="space-y-6">
       {/* ── BAR KONTROL ── */}
-      <div className="bg-surface p-4 sm:p-5 rounded-2xl border border-line shadow-card space-y-4">
+      <div className="bg-surface p-4 sm:p-5 rounded-xl border border-line space-y-4">
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
           <div className="min-w-0 xl:flex-1">
             <h3 className="text-xl sm:text-2xl font-bold text-ink-900 font-heading tracking-tight">
@@ -797,7 +767,7 @@ export function AdminInvoice() {
       {viewMode !== 'history' && (
         <div className={`grid gap-6 ${viewMode === 'split' ? 'grid-cols-1 xl:grid-cols-12 items-start' : 'grid-cols-1'}`}>
           {(viewMode === 'split' || viewMode === 'editor') && (
-            <div className={`${viewMode === 'split' ? 'xl:col-span-5' : 'max-w-4xl mx-auto w-full'} space-y-5 min-w-0`}>
+            <div className={`${viewMode === 'split' ? 'xl:col-span-7' : 'max-w-4xl mx-auto w-full'} space-y-5 min-w-0`}>
               {/* Kartu 1: Metadata */}
               <div className={cardCls}>
                 <CardHeading
@@ -810,7 +780,7 @@ export function AdminInvoice() {
                           type="button"
                           onClick={() => convertType(t)}
                           className={`px-3 h-9 text-xs font-bold rounded-lg transition-all cursor-pointer ${
-                            form.docType === t ? 'bg-yellow-500 text-ink-900 shadow-sm' : 'text-ink-700 hover:bg-yellow-100'
+                            form.docType === t ? 'bg-yellow-500 text-ink-900' : 'text-ink-700 hover:bg-yellow-100'
                           }`}
                         >
                           {t === 'quotation' ? 'Quotation' : 'Invoice'}
@@ -995,7 +965,7 @@ export function AdminInvoice() {
                   {packages
                     .filter((p) => p.id === openPkg)
                     .map((pkg) => (
-                      <div key={pkg.id} className="rounded-2xl border border-line bg-yellow-50/60 p-2 space-y-1">
+                      <div key={pkg.id} className="rounded-xl border border-line bg-yellow-50/60 p-2 space-y-1">
                         <div className="px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-yellow-800 border-b border-line">
                           {pkg.label} — Pilih Varian:
                         </div>
@@ -1339,7 +1309,7 @@ export function AdminInvoice() {
                         }`}
                       >
                         <span
-                          className={`absolute top-1 left-1 w-4 h-4 bg-white rounded-full shadow-sm transition-transform ${
+                          className={`absolute top-1 left-1 w-4 h-4 bg-white rounded-full transition-transform ${
                             form.showStamp ? 'translate-x-4' : ''
                           }`}
                         />
@@ -1363,7 +1333,7 @@ export function AdminInvoice() {
                             type="button"
                             onClick={() => setField({ stampShape: val })}
                             className={`px-3 h-9 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                              form.stampShape === val ? 'bg-yellow-500 text-ink-900 shadow-sm' : 'text-ink-700 hover:bg-yellow-100'
+                              form.stampShape === val ? 'bg-yellow-500 text-ink-900' : 'text-ink-700 hover:bg-yellow-100'
                             }`}
                           >
                             {label}
@@ -1446,10 +1416,10 @@ export function AdminInvoice() {
 
           {/* ── KANVAS A4 ── */}
           {hasPreview && (
-            <div className={`${viewMode === 'split' ? 'xl:col-span-7 xl:sticky xl:top-0' : 'max-w-[850px] mx-auto w-full'} min-w-0`}>
-              <div className="flex items-center justify-between gap-2 pb-3 px-1 overflow-x-auto">
+            <div className={`${viewMode === 'split' ? 'xl:col-span-5 xl:sticky xl:top-0' : 'max-w-[850px] mx-auto w-full'} min-w-0`}>
+              <div className="flex items-center justify-between gap-2 pb-3 px-1 overflow-x-auto scrollbar-none">
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl bg-surface border border-line text-xs font-bold text-ink-900 shadow-card shrink-0">
+                  <span className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl bg-surface border border-line text-xs font-bold text-ink-900 shrink-0">
                     <FiFileText size={13} className="text-yellow-700" /> A4 (210 × 297 mm)
                   </span>
                   <span className="text-xs tabular-nums text-ink-500 font-bold px-2.5 h-9 inline-flex items-center rounded-xl bg-yellow-50 border border-line shrink-0">
@@ -1460,10 +1430,7 @@ export function AdminInvoice() {
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
-                    onClick={() => {
-                      setZoomMode('custom');
-                      setZoomLevel(Math.max(0.3, Number(((zoomMode === 'custom' ? zoomLevel : activeScale) - 0.1).toFixed(2))));
-                    }}
+                    onClick={() => panZoom.zoomTo(activeScale - 0.1)}
                     className="size-11 flex items-center justify-center rounded-xl bg-surface border border-line text-ink-700 hover:bg-yellow-50 transition-colors cursor-pointer"
                     aria-label="Perkecil 10%"
                   >
@@ -1471,7 +1438,10 @@ export function AdminInvoice() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setZoomMode('fit')}
+                    onClick={() => {
+                      setZoomMode('fit');
+                      panZoom.resetPan();
+                    }}
                     className={`px-3 h-11 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                       zoomMode === 'fit'
                         ? 'bg-yellow-500 text-ink-900 border-yellow-500'
@@ -1482,10 +1452,7 @@ export function AdminInvoice() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      setZoomMode('custom');
-                      setZoomLevel(1);
-                    }}
+                    onClick={() => panZoom.zoomTo(1)}
                     className={`px-3 h-11 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                       zoomMode === 'custom' && zoomLevel === 1
                         ? 'bg-yellow-500 text-ink-900 border-yellow-500'
@@ -1496,10 +1463,7 @@ export function AdminInvoice() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      setZoomMode('custom');
-                      setZoomLevel(Math.min(1.5, Number(((zoomMode === 'custom' ? zoomLevel : activeScale) + 0.1).toFixed(2))));
-                    }}
+                    onClick={() => panZoom.zoomTo(activeScale + 0.1)}
                     className="size-11 flex items-center justify-center rounded-xl bg-surface border border-line text-ink-700 hover:bg-yellow-50 transition-colors cursor-pointer"
                     aria-label="Perbesar 10%"
                   >
@@ -1510,18 +1474,30 @@ export function AdminInvoice() {
 
               <div
                 ref={previewContainerRef}
-                className="w-full rounded-2xl bg-yellow-50 border border-line p-3 sm:p-6 flex flex-col items-center overflow-x-auto min-h-[420px] relative"
+                {...panZoom.bind}
+                role="region"
+                aria-label="Pratinjau dokumen. Seret untuk menggeser, cubit atau Ctrl + roda untuk zoom."
+                className="w-full rounded-xl bg-yellow-50 border border-line overflow-hidden relative select-none cursor-grab active:cursor-grabbing"
+                style={{
+                  ...panZoom.bind.style,
+                  // Tinggi kanvas tetap (seukuran lembar pada Fit Layar), tidak berubah saat zoom.
+                  height: `min(78dvh, ${Math.round(docHeight * fitScale + 32)}px)`,
+                  minHeight: '280px',
+                }}
               >
                 <div
                   style={{
                     width: `${A4_WIDTH * activeScale}px`,
                     height: `${docHeight * activeScale}px`,
-                    position: 'relative',
-                    flexShrink: 0,
+                    position: 'absolute',
+                    left: 0,
+                    top: 0,
+                    transform: `translate(${panZoom.pan.x}px, ${panZoom.pan.y}px)`,
                   }}
                 >
                   <InvoiceSheet doc={sheetDoc} company={profile || {}} scale={activeScale} sheetRef={sheetRef} />
                 </div>
+                <PanScrollbars viewportRef={previewContainerRef} pan={panZoom.pan} scale={activeScale} docWidth={A4_WIDTH} docHeight={docHeight} onPanTo={panZoom.panTo} />
               </div>
             </div>
           )}
@@ -1530,7 +1506,7 @@ export function AdminInvoice() {
 
       {/* ── RIWAYAT ── */}
       {viewMode === 'history' && (
-        <div className="bg-surface p-4 sm:p-6 rounded-2xl border border-line shadow-card space-y-5">
+        <div className="bg-surface p-4 sm:p-6 rounded-xl border border-line space-y-5">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
             {[
               { label: 'Total Dokumen', value: historyStats.total, icon: FiFileText, tone: 'bg-yellow-100 text-yellow-800' },

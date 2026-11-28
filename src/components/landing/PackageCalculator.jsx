@@ -6,6 +6,7 @@ import { DEFAULT_PACKAGES, formatRupiah } from '@/lib/pricelistDefaults';
 import { useWhatsApp } from './SiteProfileContext';
 import WhatsAppModal from './WhatsAppModal';
 import SectionHeader from './SectionHeader';
+import Breadcrumb from './Breadcrumb';
 import Reveal from './Reveal';
 
 // Asumsi estimasi: 1 sesi foto = 1 kelompok (±3 orang), tiap sesi mencetak sejumlah lembar.
@@ -21,18 +22,18 @@ function Stepper({ label, value, onChange, min, max, step = 1, suffix }) {
         <button
           type="button"
           onClick={() => onChange(Math.max(min, value - step))}
-          className="size-11 rounded-full border border-line bg-surface flex items-center justify-center hover:bg-yellow-50"
+          className="size-11 rounded-sm border border-line bg-surface flex items-center justify-center hover:bg-yellow-50"
           aria-label={`Kurangi ${label}`}
         >
           <FiMinus />
         </button>
-        <div className="flex-1 h-11 rounded-full border border-line bg-surface flex items-center justify-center font-bold text-ink-900">
+        <div className="flex-1 h-11 rounded-sm border border-line bg-surface flex items-center justify-center font-bold text-ink-900">
           {value.toLocaleString('id-ID')} {suffix}
         </div>
         <button
           type="button"
           onClick={() => onChange(Math.min(max, value + step))}
-          className="size-11 rounded-full border border-line bg-surface flex items-center justify-center hover:bg-yellow-50"
+          className="size-11 rounded-sm border border-line bg-surface flex items-center justify-center hover:bg-yellow-50"
           aria-label={`Tambah ${label}`}
         >
           <FiPlus />
@@ -83,15 +84,21 @@ export function PackageCalculator({ packages = DEFAULT_PACKAGES, standalone = fa
   };
 
   return (
-    <section id="kalkulator" className={`${standalone ? 'pt-28 md:pt-32 pb-16 md:pb-24 min-h-[70vh]' : 'py-16 md:py-24 border-y border-line'} bg-gray-50`}>
+    <section id="kalkulator" className={`${standalone ? 'pt-28 md:pt-32 pb-16 md:pb-24 min-h-[70vh]' : 'py-14 md:py-20 border-y border-line'} bg-gray-50`}>
       <div className="max-w-6xl mx-auto px-4 sm:px-6">
+        {standalone && (
+          <Breadcrumb
+            className="-mt-2 mb-6"
+            items={[{ label: 'Beranda', href: '/' }, { label: 'Paket', href: '/#paket' }, { label: 'Kalkulator' }]}
+          />
+        )}
         <SectionHeader
           eyebrow="Kalkulator paket"
           title="Hitung kebutuhan photobooth acara Anda."
         />
 
         <Reveal className="mt-10 grid lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-5 rounded-3xl bg-surface border border-line p-6 sm:p-8 space-y-6">
+          <div className="lg:col-span-5 rounded-sm bg-surface border border-line p-6 sm:p-8 space-y-6">
             <Stepper label="Perkiraan jumlah tamu" value={guests} onChange={setGuests} min={10} max={2000} step={10} suffix="tamu" />
             <Stepper label="Durasi acara" value={hours} onChange={setHours} min={2} max={10} suffix="jam" />
             <Stepper label="Cetak per sesi foto" value={printsPerSession} onChange={setPrintsPerSession} min={1} max={3} suffix="lembar" />
@@ -102,21 +109,21 @@ export function PackageCalculator({ packages = DEFAULT_PACKAGES, standalone = fa
 
           <div className="lg:col-span-7 grid gap-4">
             {result.options.length === 0 ? (
-              <div className="rounded-3xl bg-surface border border-line p-8 text-center text-ink-700">
+              <div className="rounded-sm bg-surface border border-line p-8 text-center text-ink-700">
                 Kebutuhan Anda melebihi paket standar. Hubungi kami untuk penawaran khusus.
               </div>
             ) : (
               result.options.map((opt, i) => (
                 <div
                   key={opt.pkg.id}
-                  className={`rounded-3xl p-5 sm:p-6 border flex flex-col sm:flex-row sm:items-center gap-4 ${
+                  className={`rounded-sm p-5 sm:p-6 border flex flex-col sm:flex-row sm:items-center gap-4 ${
                     i === result.options.length - 1 && result.options.length > 1
                       ? 'bg-yellow-500 border-yellow-500'
                       : 'bg-surface border-line'
                   }`}
                 >
                   <div className="flex-1 min-w-0">
-                    <p className="font-heading font-extrabold text-lg text-ink-900">{opt.pkg.label}</p>
+                    <p className="font-heading font-bold text-lg text-ink-900">{opt.pkg.label}</p>
                     <p className="text-sm text-ink-900/80">
                       {opt.variant.label}
                       {opt.variant.sub ? ` · ${opt.variant.sub}` : ''}
@@ -124,11 +131,11 @@ export function PackageCalculator({ packages = DEFAULT_PACKAGES, standalone = fa
                     <p className="text-xs text-ink-900/70 mt-1">{opt.note}</p>
                   </div>
                   <div className="sm:text-right">
-                    <p className="font-mono font-extrabold text-xl text-ink-900">{formatRupiah(opt.variant.price)}</p>
+                    <p className="font-mono font-bold text-xl text-ink-900">{formatRupiah(opt.variant.price)}</p>
                     <button
                       type="button"
                       onClick={() => ask(opt)}
-                      className="mt-2 h-10 px-5 rounded-full bg-white text-ink-900 border border-ink-900/15 text-xs font-bold hover:bg-yellow-50 transition-colors"
+                      className="mt-2 h-10 px-5 rounded-sm bg-white text-ink-900 border border-ink-900/15 text-xs font-bold hover:bg-yellow-50 active:bg-yellow-100 btn-fx"
                     >
                       Konsultasi paket ini
                     </button>

@@ -1,28 +1,33 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import {
-  FiScissors,
-  FiPlus,
-  FiCopy,
-  FiTrash2,
-  FiExternalLink,
-  FiCheck,
-  FiLink,
-  FiBarChart2,
-  FiRefreshCw,
-  FiEye,
-  FiEyeOff,
-  FiArrowUpRight,
-} from 'react-icons/fi';
+import { FiPlus, FiCopy, FiTrash2, FiCheck, FiLink, FiBarChart2, FiRefreshCw, FiEye, FiEyeOff, FiArrowUpRight, FiScissors } from 'react-icons/fi';
 import toast from 'react-hot-toast';
-import ShortlinkModal from '@/components/admin/ShortlinkModal';
+import ShortlinkForm from '@/components/admin/ShortlinkForm';
 import { useModal } from '@/components/ui/ModalProvider';
 import ErrorState from '@/components/ui/ErrorState';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { PageHeader, Btn, Field, IconButton, DataTable, EmptyBlock, StatTile } from '@/components/admin/PhotoboxUi';
 import { supabase } from '@/lib/supabase';
 import { formatNumberWithDots } from '@/lib/utils';
 import { siteUrl, ROOT_DOMAIN } from '@/lib/domains';
 
+/** Tombol status aktif/nonaktif shortlink (klik untuk membalik). */
+function StatusToggle({ active, onToggle }) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-pressed={active}
+      className={`inline-flex items-center gap-1 min-h-8 px-2.5 rounded-full text-xs font-bold cursor-pointer border transition ${
+        active ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-bg text-ink-500 border-line'
+      }`}
+    >
+      {active ? <FiEye size={12} /> : <FiEyeOff size={12} />}
+      <span>{active ? 'Aktif' : 'Nonaktif'}</span>
+    </button>
+  );
+}
 
 export default function AdminShort() {
   const [links, setLinks] = useState([]);
@@ -55,27 +60,16 @@ export default function AdminShort() {
     init();
   }, []);
 
-  // Satu modal: slug dan tujuan diisi bersamaan, disimpan langsung ke database.
-  const handleCreate = () => {
-    open(
-      (close) => (
-        <ShortlinkModal
-          existing={links}
-          onClose={close}
-          onSubmit={async ({ slug, destination }) => {
-            const { data, error } = await supabase
-              .from('short_links')
-              .insert([{ slug, destination, title: slug, clicks: 0, is_active: true }])
-              .select()
-              .single();
-            if (error) throw error;
-            setLinks((prev) => [data, ...prev]);
-            toast.success(`Shortlink /${slug} dibuat`);
-          }}
-        />
-      ),
-      { size: 'md', nonDismissible: true }
-    );
+  // Slug dan tujuan diisi bersamaan lewat form modal, disimpan langsung ke database.
+  const submitCreate = async ({ slug, destination }) => {
+    const { data, error } = await supabase
+      .from('short_links')
+      .insert([{ slug, destination, title: slug, clicks: 0, is_active: true }])
+      .select()
+      .single();
+    if (error) throw error;
+    setLinks((prev) => [data, ...prev]);
+    toast.success(`Shortlink /${slug} dibuat`);
   };
 
   const handleDelete = async (item) => {
@@ -92,14 +86,14 @@ export default function AdminShort() {
       toast.error('Gagal menghapus shortlink');
       return;
     }
-    setLinks(links.filter((l) => l.slug !== item.slug));
+    setLinks((prev) => prev.filter((l) => l.slug !== item.slug));
     toast.success(`Shortlink /${item.slug} dihapus`);
   };
 
   const handleToggleActive = async (slug) => {
     const current = links.find((l) => l.slug === slug);
     if (!current) return;
-    const next = !current.is_active;
+    const next = current.is_active === false;
     const { error } = await supabase.from('short_links').update({ is_active: next }).eq('slug', slug);
     if (error) {
       toast.error('Gagal memperbarui status');
@@ -109,184 +103,120 @@ export default function AdminShort() {
     toast.success(next ? 'Shortlink diaktifkan' : 'Shortlink dinonaktifkan');
   };
 
-  const handleCopy = (slug) => {
-    const url = siteUrl('', `/${slug}`);
-    if (typeof navigator !== 'undefined') {
-      navigator.clipboard.writeText(url);
+  const handleCopy = async (slug) => {
+    try {
+      await navigator.clipboard.writeText(siteUrl('', `/${slug}`));
       setCopiedSlug(slug);
       toast.success('Tautan berhasil disalin!');
       setTimeout(() => setCopiedSlug(''), 2000);
+    } catch {
+      toast.error('Gagal menyalin tautan');
     }
   };
 
+  const needle = searchQuery.trim().toLowerCase();
   const filteredLinks = links.filter(
-    (l) =>
-      (l.slug || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (l.destination || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (l.title || '').toLowerCase().includes(searchQuery.toLowerCase())
+    (l) => (l.slug || '').toLowerCase().includes(needle) || (l.destination || '').toLowerCase().includes(needle) || (l.title || '').toLowerCase().includes(needle)
   );
-
   const totalClicks = links.reduce((sum, l) => sum + (Number(l.clicks) || 0), 0);
+  const activeCount = links.filter((l) => l.is_active !== false).length;
 
-  if (loadError) {
-    return <ErrorState title="Gagal memuat shortlink" onRetry={fetchShortlinks} />;
-  }
+  // Form buat shortlink tampil sebagai modal (bottom sheet di layar sempit).
+  const openCreate = () => open((close) => <ShortlinkForm existing={links} onClose={() => close()} onSubmit={submitCreate} />, { size: 'md' });
+
+  const columns = [
+    {
+      key: 'slug',
+      header: 'Short URL',
+      render: (l) => (
+        <div className="min-w-0">
+          <p className="font-bold tabular-nums"><span className="text-yellow-800">/</span>{l.slug}</p>
+          <p className="text-xs text-ink-500 truncate">{ROOT_DOMAIN}/{l.slug}</p>
+        </div>
+      ),
+    },
+    {
+      key: 'dest',
+      header: 'Tujuan asli',
+      render: (l) => (
+        <a href={l.destination} target="_blank" rel="noopener noreferrer" className="text-ink-700 hover:text-ink-900 hover:underline inline-flex items-center gap-1.5 max-w-xs">
+          <span className="truncate">{l.destination}</span>
+          <FiArrowUpRight size={13} className="shrink-0 text-ink-500" aria-hidden="true" />
+        </a>
+      ),
+    },
+    { key: 'clicks', header: 'Klik', className: 'text-right', render: (l) => <span className="font-bold tabular-nums">{formatNumberWithDots(l.clicks || 0)}</span> },
+    { key: 'status', header: 'Status', render: (l) => <StatusToggle active={l.is_active !== false} onToggle={() => handleToggleActive(l.slug)} /> },
+  ];
 
   return (
-    <div className="space-y-6 max-w-6xl">
-      {/* Top Banner */}
-      <div className="bg-white border border-line rounded-2xl p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-bold text-ink-900 font-heading">
-            Shortlink
-          </h2>
+    <div className="space-y-4 pb-24 lg:pb-0">
+      <PageHeader
+        title="Shortlink"
+        subtitle="Tautan pendek yang dialihkan ke alamat tujuan."
+        actions={
+          <>
+            <IconButton icon={FiRefreshCw} label="Segarkan data" onClick={fetchShortlinks} />
+            <Btn icon={FiPlus} onClick={openCreate} className="shrink-0">Buat Shortlink</Btn>
+          </>
+        }
+      />
+
+      {!loadError && (
+        <div className="grid grid-cols-3 gap-3 max-w-2xl">
+          <StatTile icon={FiScissors} label="Shortlink" value={loading ? '–' : links.length} />
+          <StatTile icon={FiEye} label="Aktif" value={loading ? '–' : activeCount} />
+          <StatTile icon={FiBarChart2} label="Total klik" value={loading ? '–' : formatNumberWithDots(totalClicks)} />
         </div>
+      )}
 
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={fetchShortlinks}
-            className="p-2.5 rounded-xl border border-line bg-white hover:bg-bg text-ink-700 transition shadow-2xs cursor-pointer"
-            title="Refresh data"
-          >
-            <FiRefreshCw size={15} className={loading ? 'animate-spin' : ''} />
-          </button>
-          <button
-            type="button"
-            onClick={handleCreate}
-            className="bg-yellow-400 hover:bg-yellow-300 text-ink-900 font-bold text-xs sm:text-sm py-2.5 px-4 rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <FiPlus size={18} />
-            <span>Buat Shortlink</span>
-          </button>
+      <Field icon={FiLink} type="search" aria-label="Cari shortlink" placeholder="Cari slug atau URL tujuan..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
+
+      {loadError ? (
+        <ErrorState title="Gagal memuat shortlink" onRetry={fetchShortlinks} />
+      ) : loading ? (
+        <div className="space-y-2" aria-busy="true">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-14" />
+          ))}
         </div>
-      </div>
-
-      {/* Search & Filter Bar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <div className="relative flex-1 max-w-md">
-          <FiLink className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-500" />
-          <input
-            type="text"
-            placeholder="Cari slug atau URL tujuan..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-white border border-line rounded-xl pl-10 pr-4 py-2 text-xs sm:text-sm text-ink-900 focus:outline-none focus:border-yellow-500 transition shadow-2xs"
-          />
-        </div>
-      </div>
-
-      {/* Table Display */}
-      <div className="bg-white rounded-2xl border border-line shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs sm:text-sm">
-            <thead className="bg-bg text-ink-700 uppercase text-xs font-bold tracking-wider border-b border-line">
-              <tr>
-                <th className="py-3.5 px-5">Short URL</th>
-                <th className="py-3.5 px-4">Tujuan Asli</th>
-                <th className="py-3.5 px-4 text-center">Total Klik</th>
-                <th className="py-3.5 px-4 text-center">Status</th>
-                <th className="py-3.5 px-5 text-right">Aksi</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line text-ink-700">
-              {filteredLinks.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="py-12 text-center text-xs text-ink-500">
-                    Tidak ada shortlink yang cocok dengan pencarian.
-                  </td>
-                </tr>
-              ) : (
-                filteredLinks.map((item) => (
-                  <tr key={item.slug} className="hover:bg-bg/70 transition">
-                    <td className="py-3.5 px-5">
-                      <div className="flex items-center gap-2 tabular-nums font-bold text-ink-900">
-                        <span className="text-yellow-600 font-bold">/</span>
-                        <span>{item.slug}</span>
-                      </div>
-                      <p className="text-xs text-ink-500 mt-0.5 truncate max-w-xs">
-                        {ROOT_DOMAIN}/{item.slug}
-                      </p>
-                    </td>
-
-                    <td className="py-3.5 px-4">
-                      <a
-                        href={item.destination}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-ink-700 hover:text-ink-900 hover:underline flex items-center gap-1.5 max-w-md truncate"
-                      >
-                        <span className="truncate">{item.destination}</span>
-                        <FiArrowUpRight size={13} className="shrink-0 text-ink-500" />
-                      </a>
-                    </td>
-
-                    <td className="py-3.5 px-4 text-center">
-                      <span className="inline-flex items-center gap-1 tabular-nums font-bold text-ink-900 bg-yellow-50 px-2.5 py-0.5 rounded-full text-xs border border-line">
-                        <FiBarChart2 size={12} className="text-ink-500" />
-                        <span>{formatNumberWithDots(item.clicks || 0)}</span>
-                      </span>
-                    </td>
-
-                    <td className="py-3.5 px-4 text-center">
-                      <button
-                        type="button"
-                        onClick={() => handleToggleActive(item.slug)}
-                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold cursor-pointer border transition ${
-                          item.is_active !== false
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                            : 'bg-yellow-50 text-ink-500 border-line'
-                        }`}
-                      >
-                        {item.is_active !== false ? (
-                          <>
-                            <FiEye size={12} />
-                            <span>Aktif</span>
-                          </>
-                        ) : (
-                          <>
-                            <FiEyeOff size={12} />
-                            <span>Nonaktif</span>
-                          </>
-                        )}
-                      </button>
-                    </td>
-
-                    <td className="py-3.5 px-5 text-right whitespace-nowrap">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => handleCopy(item.slug)}
-                          className={`p-2 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
-                            copiedSlug === item.slug
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                              : 'bg-white hover:bg-bg text-ink-700 border-line shadow-2xs'
-                          }`}
-                          title="Salin Link"
-                        >
-                          {copiedSlug === item.slug ? <FiCheck size={14} /> : <FiCopy size={14} />}
-                          <span className="hidden sm:inline">
-                            {copiedSlug === item.slug ? 'Tersalin' : 'Salin'}
-                          </span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(item)}
-                          className="p-2 text-ink-500 hover:text-red-600 hover:bg-red-50 rounded-xl border border-transparent hover:border-red-200 transition cursor-pointer"
-                          title="Hapus Shortlink"
-                        >
-                          <FiTrash2 size={14} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      ) : filteredLinks.length === 0 ? (
+        <EmptyBlock
+          icon={FiScissors}
+          title={needle ? 'Shortlink tidak ditemukan' : 'Belum ada shortlink'}
+          text={needle ? 'Coba kata kunci lain.' : 'Klik "Buat Shortlink" untuk membuat yang pertama.'}
+        />
+      ) : (
+        <DataTable
+          columns={columns}
+          rows={filteredLinks}
+          rowKey={(l) => l.slug}
+          rowActions={(l) => (
+            <>
+              <IconButton icon={copiedSlug === l.slug ? FiCheck : FiCopy} label={`Salin tautan /${l.slug}`} onClick={() => handleCopy(l.slug)} />
+              <IconButton icon={FiTrash2} label={`Hapus /${l.slug}`} tone="danger" onClick={() => handleDelete(l)} />
+            </>
+          )}
+          renderCard={(l) => (
+            <div className="p-4 space-y-2">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-bold tabular-nums text-ink-900"><span className="text-yellow-800">/</span>{l.slug}</p>
+                  <a href={l.destination} target="_blank" rel="noopener noreferrer" className="text-xs text-ink-500 hover:underline block truncate">{l.destination}</a>
+                </div>
+                <StatusToggle active={l.is_active !== false} onToggle={() => handleToggleActive(l.slug)} />
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-ink-500 tabular-nums">{formatNumberWithDots(l.clicks || 0)} klik</span>
+                <div className="flex items-center gap-1">
+                  <IconButton icon={copiedSlug === l.slug ? FiCheck : FiCopy} label={`Salin tautan /${l.slug}`} onClick={() => handleCopy(l.slug)} />
+                  <IconButton icon={FiTrash2} label={`Hapus /${l.slug}`} tone="danger" onClick={() => handleDelete(l)} />
+                </div>
+              </div>
+            </div>
+          )}
+        />
+      )}
     </div>
   );
 }

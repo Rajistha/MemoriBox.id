@@ -1,0 +1,28 @@
+// Kata yang dipakai halaman dan alias jalur situs. Tidak boleh dipakai sebagai slug shortlink karena akan tertutup
+// (shortlink hidup di jalur "/:slug" pada domain utama). Dipakai bersama oleh halaman pengalih shortlink dan form shortlink di admin.
+export const RESERVED_SLUGS = [
+  'admin',
+  'spanel',
+  'queue',
+  'antrian',
+  'live',
+  'live-sesi',
+  'crew',
+  'crew-sesi',
+  'short',
+  'links',
+  'linktree',
+  'bio',
+  'sesi',
+  'pricelist',
+  'paket',
+  'lokasi',
+  'jadwal',
+  'galeri',
+  'kalkulator',
+  'login',
+  'api',
+  'sites',
+  'display',
+  'qr',
+];

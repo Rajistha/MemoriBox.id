@@ -61,7 +61,7 @@ export function DateField({
         <button
           type="button"
           onClick={pick}
-          className="w-full h-11 pl-10 pr-9 rounded-xl border border-line bg-surface text-sm text-left text-ink-900 focus:outline-none focus:ring-2 focus:ring-yellow-500 transition duration-150"
+          className="w-full h-11 pl-10 pr-9 rounded-xl border border-line bg-surface text-sm text-left text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-500 transition duration-150"
         >
           <span className={value ? 'font-medium' : 'text-ink-300'}>
             {value ? formatLabel(value) : placeholder}

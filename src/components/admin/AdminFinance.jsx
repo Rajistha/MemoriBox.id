@@ -20,11 +20,11 @@ import {
   FiCreditCard,
   FiPercent,
   FiFileText,
-  FiX,
 } from 'react-icons/fi';
 import { format, parseISO } from 'date-fns';
 import ErrorState from '@/components/ui/ErrorState';
-import { unwrap } from '@/lib/db';
+import { PageHeader, Section, Field, DateInput, FormActions } from '@/components/admin/PhotoboxUi';
+import { unwrap, fetchAllRows } from '@/lib/db';
 import { formatRupiah, formatNumberWithDots } from '@/lib/utils';
 import {
   eventTotal,
@@ -34,6 +34,8 @@ import {
   voucherCount,
   SHARING_SOURCE,
 } from '@/lib/photoSession';
+
+import PhotoboxIncomeCard from '@/components/admin/PhotoboxIncomeCard';
 
 export default function AdminFinance({ activeSubTab = 'events', onSubTabChange }) {
   const [internalTab, setInternalTab] = useState('events');
@@ -77,8 +79,6 @@ export default function AdminFinance({ activeSubTab = 'events', onSubTabChange }
   const [isEditingMonthly, setIsEditingMonthly] = useState(false);
 
   // Forms State
-  const [isAddEventModalOpen, setIsAddEventModalOpen] = useState(false);
-  const [newEvent, setNewEvent] = useState({ name: '', date: format(new Date(), 'yyyy-MM-dd'), income: '' });
   const [newTransaction, setNewTransaction] = useState({ type: 'event_expense', description: '', amount: '', event_id: '' });
   const [newOperationalExpense, setNewOperationalExpense] = useState({ description: '', amount: '', date: format(new Date(), 'yyyy-MM-dd') });
   const [operationalExpenses, setOperationalExpenses] = useState([]);
@@ -91,14 +91,14 @@ export default function AdminFinance({ activeSubTab = 'events', onSubTabChange }
       // Acara dimuat ringkas (sesi hanya berisi voucher/print) karena layar ini hanya menghitung total.
       const [eRes, tRes, sRes, schRes] = await Promise.all([
         supabase.rpc('admin_events_compact'),
-        supabase.from('transactions').select('*').order('date', { ascending: false }),
+        fetchAllRows(() => supabase.from('transactions').select('*').order('date', { ascending: false }).order('id', { ascending: false })),
         supabase.from('settings').select('*'),
         supabase.from('booked_dates').select('*').order('date', { ascending: true }),
       ]);
 
       const eventsData = unwrap(eRes) || [];
       // Baris sharing otomatis (dibuat database) disembunyikan: sharing sudah dihitung dari sesi di getEventFinancials.
-      const trxData = (unwrap(tRes) || []).filter((t) => t.auto_source !== SHARING_SOURCE);
+      const trxData = (tRes || []).filter((t) => t.auto_source !== SHARING_SOURCE);
       const settingsData = unwrap(sRes) || [];
       const schedData = unwrap(schRes) || [];
 
@@ -312,27 +312,7 @@ export default function AdminFinance({ activeSubTab = 'events', onSubTabChange }
   };
 
   // Events & Transactions
-  const handleAddEvent = async (e) => {
-    e.preventDefault();
-    try {
-      const payload = {
-        name: newEvent.name,
-        date: newEvent.date,
-        income: getRawNumber(newEvent.income),
-        is_locked: false,
-      };
-
-      // ID dan token dibuat database; tidak ada acara "palsu" bila penyimpanan gagal.
-      const created = { ...unwrap(await supabase.from('financial_events').insert([payload]).select().single()), sessions: [] };
-      setEvents((prev) => [created, ...prev]);
-      setNewEvent({ name: '', date: format(new Date(), 'yyyy-MM-dd'), income: '' });
-      setIsAddEventModalOpen(false);
-      toast.success('Event berhasil ditambahkan!');
-    } catch (error) {
-      toast.error('Gagal menambahkan event');
-    }
-  };
-
+  // Acara TIDAK dibuat di Kas: satu-satunya pintu masuk adalah menu Jadwal (Kunci Tanggal), lalu otomatis muncul di sini.
   const handleToggleLock = async (id, currentStatus) => {
     try {
       unwrap(await supabase.from('financial_events').update({ is_locked: !currentStatus }).eq('id', id));
@@ -467,6 +447,20 @@ export default function AdminFinance({ activeSubTab = 'events', onSubTabChange }
   }
 
   // --- RENDER SUB-TAB: EVENTS ---
+  // --- FORM HALAMAN PENUH: PENGELUARAN OPERASIONAL BARU ---
+  const renderAddOpForm = () => (
+    <form onSubmit={handleAddOperationalExpense} className="space-y-4 max-w-2xl">
+      <PageHeader title="Tambah Pengeluaran Operasional" subtitle="Biaya rutin di luar event, mis. internet, listrik, transport." onBack={() => setIsAddOpModalOpen(false)} sticky actions={<FormActions onCancel={() => setIsAddOpModalOpen(false)} saveLabel="Simpan pengeluaran" />} />
+      <Section title="Data pengeluaran">
+        <div className="space-y-4">
+          <Field label="Deskripsi kebutuhan *" required placeholder="Contoh: Internet, Listrik, Transport" value={newOperationalExpense.description} onChange={(e) => setNewOperationalExpense({ ...newOperationalExpense, description: e.target.value })} autoFocus />
+          <DateInput label="Tanggal *" value={newOperationalExpense.date} onChange={(d) => setNewOperationalExpense({ ...newOperationalExpense, date: d })} />
+          <Field label="Nominal biaya (Rp) *" required inputMode="numeric" placeholder="Contoh: 1.500.000" value={newOperationalExpense.amount} onChange={(e) => handleNumberInput(e.target.value, (val) => setNewOperationalExpense({ ...newOperationalExpense, amount: val }))} />
+        </div>
+      </Section>
+    </form>
+  );
+
   const renderEventsTab = () => {
     if (selectedEventId) {
       const event = events.find((e) => e.id === selectedEventId);
@@ -491,7 +485,7 @@ export default function AdminFinance({ activeSubTab = 'events', onSubTabChange }
             <FiArrowLeft /> Kembali ke Daftar Event
           </button>
 
-          <div className="bg-[var(--admin-surface)] border border-[var(--admin-border)] rounded-2xl overflow-hidden shadow-[var(--admin-shadow)]">
+          <div className="bg-[var(--admin-surface)] border border-[var(--admin-border)] rounded-xl overflow-hidden shadow-[var(--admin-shadow)]">
             {/* Header Event */}
             <div className="bg-[var(--admin-hover-bg)] p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[var(--admin-border)]">
               <div>
@@ -516,7 +510,7 @@ export default function AdminFinance({ activeSubTab = 'events', onSubTabChange }
                   <span className="text-[var(--admin-text-muted)] text-xs font-medium mr-2">Pengeluaran:</span>
                   <span className="tabular-nums">{formatIDR(fin.totalExpense)}</span>
                 </div>
-                <div className="bg-yellow-500 text-ink-900 px-4 py-2 rounded-xl flex items-center justify-between min-w-[160px] font-bold shadow-sm">
+                <div className="bg-yellow-500 text-ink-900 px-4 py-2 rounded-xl flex items-center justify-between min-w-[160px] font-bold">
                   <span className="text-xs font-semibold mr-2 opacity-90">Laba Bersih:</span>
                   <span className="tabular-nums">{formatIDR(fin.netStudio)}</span>
                 </div>
@@ -759,18 +753,11 @@ export default function AdminFinance({ activeSubTab = 'events', onSubTabChange }
             >
               <FiDownload /> Rekap PDF
             </button>
-            <button
-              type="button"
-              onClick={() => setIsAddEventModalOpen(true)}
-              className="px-4 py-2.5 rounded-xl bg-yellow-500 hover:bg-yellow-400 text-ink-900 font-bold text-xs flex items-center gap-1.5 shadow-sm transition"
-            >
-              <FiPlus /> Event Baru
-            </button>
           </div>
         </div>
 
         {/* Events Table / Card List */}
-        <div className="bg-[var(--admin-surface)] border border-[var(--admin-border)] rounded-2xl overflow-hidden shadow-[var(--admin-shadow)]">
+        <div className="bg-[var(--admin-surface)] border border-[var(--admin-border)] rounded-xl overflow-hidden shadow-[var(--admin-shadow)]">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs sm:text-sm">
               <thead className="bg-[var(--admin-hover-bg)] text-[var(--admin-text-muted)] uppercase text-xs font-bold tracking-wider border-b border-[var(--admin-border)]">
@@ -853,82 +840,13 @@ export default function AdminFinance({ activeSubTab = 'events', onSubTabChange }
           </div>
         </div>
 
-        {/* Add Event Modal */}
-        {isAddEventModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-            <div className="bg-[var(--admin-surface)] border border-[var(--admin-border)] rounded-2xl p-6 w-full max-w-md shadow-2xl space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-[var(--admin-border)]">
-                <h3 className="font-bold text-base text-[var(--admin-accent)] font-heading">Tambah Event Baru</h3>
-                <button
-                  type="button"
-                  onClick={() => setIsAddEventModalOpen(false)}
-                  className="p-1 rounded-lg text-[var(--admin-text-muted)] hover:text-[var(--admin-text-main)]"
-                >
-                  <FiX size={18} />
-                </button>
-              </div>
-
-              <form onSubmit={handleAddEvent} className="space-y-3.5 text-xs">
-                <div>
-                  <label className="block font-bold text-[var(--admin-text-muted)] uppercase mb-1">Nama Event</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Contoh: Wedding Putri & Dimas"
-                    value={newEvent.name}
-                    onChange={(e) => setNewEvent({ ...newEvent, name: e.target.value })}
-                    className="w-full bg-[var(--admin-input-bg)] border border-[var(--admin-border)] rounded-xl px-3.5 py-2.5 text-xs text-[var(--admin-text-main)] focus:outline-none focus:border-yellow-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-bold text-[var(--admin-text-muted)] uppercase mb-1">Tanggal Acara</label>
-                  <input
-                    type="date"
-                    required
-                    value={newEvent.date}
-                    onChange={(e) => setNewEvent({ ...newEvent, date: e.target.value })}
-                    className="w-full bg-[var(--admin-input-bg)] border border-[var(--admin-border)] rounded-xl px-3.5 py-2.5 text-xs text-[var(--admin-text-main)] focus:outline-none focus:border-yellow-500 [color-scheme:dark]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-bold text-[var(--admin-text-muted)] uppercase mb-1">Pemasukan Awal (Rp)</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Contoh: 5.000.000"
-                    value={newEvent.income}
-                    onChange={(e) => handleNumberInput(e.target.value, (val) => setNewEvent({ ...newEvent, income: val }))}
-                    className="w-full bg-[var(--admin-input-bg)] border border-[var(--admin-border)] rounded-xl px-3.5 py-2.5 text-xs text-[var(--admin-text-main)] focus:outline-none focus:border-yellow-500 font-bold"
-                  />
-                </div>
-
-                <div className="flex gap-2.5 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsAddEventModalOpen(false)}
-                    className="flex-1 py-2.5 rounded-xl border border-[var(--admin-border)] font-bold text-[var(--admin-text-muted)] hover:bg-[var(--admin-hover-bg)] transition"
-                  >
-                    Batal
-                  </button>
-                  <button
-                    type="submit"
-                    className="flex-1 py-2.5 rounded-xl bg-yellow-500 hover:bg-yellow-400 text-ink-900 font-bold shadow-sm transition"
-                  >
-                    Simpan Event
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        )}
       </div>
     );
   };
 
   // --- RENDER SUB-TAB: OPERATIONAL ---
   const renderOperationalTab = () => {
+    if (isAddOpModalOpen) return renderAddOpForm();
     const filteredOps = operationalExpenses.filter((op) =>
       (op.description || '').toLowerCase().includes(operationalSearchQuery.toLowerCase())
     );
@@ -951,13 +869,13 @@ export default function AdminFinance({ activeSubTab = 'events', onSubTabChange }
           <button
             type="button"
             onClick={() => setIsAddOpModalOpen(true)}
-            className="px-4 py-2.5 rounded-xl bg-yellow-500 hover:bg-yellow-400 text-ink-900 font-bold text-xs flex items-center gap-1.5 shadow-sm transition shrink-0"
+            className="px-4 py-2.5 rounded-xl bg-yellow-500 hover:bg-yellow-400 text-ink-900 font-bold text-xs flex items-center gap-1.5 transition shrink-0"
           >
             <FiPlus /> Tambah Pengeluaran
           </button>
         </div>
 
-        <div className="bg-[var(--admin-surface)] border border-[var(--admin-border)] rounded-2xl p-6 shadow-[var(--admin-shadow)] flex items-center justify-between">
+        <div className="bg-[var(--admin-surface)] border border-[var(--admin-border)] rounded-xl p-6 shadow-[var(--admin-shadow)] flex items-center justify-between">
           <div>
             <p className="text-xs font-bold text-[var(--admin-text-muted)] uppercase tracking-wider">
               Total Pengeluaran Operasional
@@ -971,7 +889,7 @@ export default function AdminFinance({ activeSubTab = 'events', onSubTabChange }
           </span>
         </div>
 
-        <div className="bg-[var(--admin-surface)] border border-[var(--admin-border)] rounded-2xl overflow-hidden shadow-[var(--admin-shadow)]">
+        <div className="bg-[var(--admin-surface)] border border-[var(--admin-border)] rounded-xl overflow-hidden shadow-[var(--admin-shadow)]">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs sm:text-sm">
               <thead className="bg-[var(--admin-hover-bg)] text-[var(--admin-text-muted)] uppercase text-xs font-bold tracking-wider border-b border-[var(--admin-border)]">
@@ -1015,90 +933,6 @@ export default function AdminFinance({ activeSubTab = 'events', onSubTabChange }
           </div>
         </div>
 
-        {/* Add Modal */}
-        {isAddOpModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-            <div className="bg-[var(--admin-surface)] border border-[var(--admin-border)] rounded-2xl p-6 w-full max-w-md shadow-2xl space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-[var(--admin-border)]">
-                <h3 className="font-bold text-base text-[var(--admin-accent)] font-heading">
-                  Tambah Pengeluaran Operasional
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setIsAddOpModalOpen(false)}
-                  className="p-1 rounded-lg text-[var(--admin-text-muted)] hover:text-[var(--admin-text-main)]"
-                >
-                  <FiX size={18} />
-                </button>
-              </div>
-
-              <form onSubmit={handleAddOperationalExpense} className="space-y-3.5 text-xs">
-                <div>
-                  <label className="block font-bold text-[var(--admin-text-muted)] uppercase mb-1">
-                    Deskripsi Kebutuhan
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Contoh: Internet, Listrik, Transport"
-                    value={newOperationalExpense.description}
-                    onChange={(e) =>
-                      setNewOperationalExpense({ ...newOperationalExpense, description: e.target.value })
-                    }
-                    className="w-full bg-[var(--admin-input-bg)] border border-[var(--admin-border)] rounded-xl px-3.5 py-2.5 text-xs text-[var(--admin-text-main)] focus:outline-none focus:border-yellow-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-bold text-[var(--admin-text-muted)] uppercase mb-1">Tanggal</label>
-                  <input
-                    type="date"
-                    required
-                    value={newOperationalExpense.date}
-                    onChange={(e) =>
-                      setNewOperationalExpense({ ...newOperationalExpense, date: e.target.value })
-                    }
-                    className="w-full bg-[var(--admin-input-bg)] border border-[var(--admin-border)] rounded-xl px-3.5 py-2.5 text-xs text-[var(--admin-text-main)] focus:outline-none focus:border-yellow-500 [color-scheme:dark]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-bold text-[var(--admin-text-muted)] uppercase mb-1">
-                    Nominal Biaya (Rp)
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Contoh: 1.500.000"
-                    value={newOperationalExpense.amount}
-                    onChange={(e) =>
-                      handleNumberInput(e.target.value, (val) =>
-                        setNewOperationalExpense({ ...newOperationalExpense, amount: val })
-                      )
-                    }
-                    className="w-full bg-[var(--admin-input-bg)] border border-[var(--admin-border)] rounded-xl px-3.5 py-2.5 text-xs text-[var(--admin-text-main)] focus:outline-none focus:border-yellow-500 font-bold"
-                  />
-                </div>
-
-                <div className="flex gap-2.5 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsAddOpModalOpen(false)}
-                    className="flex-1 py-2.5 rounded-xl border border-[var(--admin-border)] font-bold text-[var(--admin-text-muted)] hover:bg-[var(--admin-hover-bg)] transition"
-                  >
-                    Batal
-                  </button>
-                  <button
-                    type="submit"
-                    className="flex-1 py-2.5 rounded-xl bg-yellow-500 hover:bg-yellow-400 text-ink-900 font-bold shadow-sm transition"
-                  >
-                    Simpan Pengeluaran
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        )}
       </div>
     );
   };
@@ -1116,6 +950,7 @@ export default function AdminFinance({ activeSubTab = 'events', onSubTabChange }
 
     return (
       <div className="space-y-6 max-w-6xl">
+        <PhotoboxIncomeCard />
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           <div className="relative flex-1 max-w-md">
             <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--admin-text-muted)]" />
@@ -1131,7 +966,7 @@ export default function AdminFinance({ activeSubTab = 'events', onSubTabChange }
           <button
             type="button"
             onClick={downloadRecapPDF}
-            className="px-4 py-2.5 rounded-xl bg-yellow-500 hover:bg-yellow-400 text-ink-900 font-bold text-xs flex items-center gap-1.5 shadow-sm transition shrink-0 cursor-pointer"
+            className="px-4 py-2.5 rounded-xl bg-yellow-500 hover:bg-yellow-400 text-ink-900 font-bold text-xs flex items-center gap-1.5 transition shrink-0 cursor-pointer"
           >
             <FiDownload /> Unduh Laporan PDF
           </button>
@@ -1139,28 +974,28 @@ export default function AdminFinance({ activeSubTab = 'events', onSubTabChange }
 
         {/* Summary 4-card grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-[var(--admin-surface)] border border-[var(--admin-border)] rounded-2xl p-5 shadow-[var(--admin-shadow)]">
+          <div className="bg-[var(--admin-surface)] border border-[var(--admin-border)] rounded-xl p-5 shadow-[var(--admin-shadow)]">
             <p className="text-xs font-bold text-[var(--admin-text-muted)] uppercase tracking-wider mb-1">
               Total Omzet Event
             </p>
             <h4 className="text-xl font-bold text-emerald-700 font-heading tabular-nums">{formatIDR(totalIn)}</h4>
           </div>
 
-          <div className="bg-[var(--admin-surface)] border border-[var(--admin-border)] rounded-2xl p-5 shadow-[var(--admin-shadow)]">
+          <div className="bg-[var(--admin-surface)] border border-[var(--admin-border)] rounded-xl p-5 shadow-[var(--admin-shadow)]">
             <p className="text-xs font-bold text-[var(--admin-text-muted)] uppercase tracking-wider mb-1">
               Pengeluaran Event & Sharing
             </p>
             <h4 className="text-xl font-bold text-yellow-800 font-heading tabular-nums">{formatIDR(totalOut)}</h4>
           </div>
 
-          <div className="bg-[var(--admin-surface)] border border-[var(--admin-border)] rounded-2xl p-5 shadow-[var(--admin-shadow)]">
+          <div className="bg-[var(--admin-surface)] border border-[var(--admin-border)] rounded-xl p-5 shadow-[var(--admin-shadow)]">
             <p className="text-xs font-bold text-[var(--admin-text-muted)] uppercase tracking-wider mb-1">
               Pengeluaran Operasional
             </p>
             <h4 className="text-xl font-bold text-amber-700 font-heading tabular-nums">{formatIDR(totalOp)}</h4>
           </div>
 
-          <div className="bg-[var(--admin-surface)] border border-[var(--admin-border)] rounded-2xl p-5 shadow-[var(--admin-shadow)]">
+          <div className="bg-[var(--admin-surface)] border border-[var(--admin-border)] rounded-xl p-5 shadow-[var(--admin-shadow)]">
             <p className="text-xs font-bold text-[var(--admin-text-muted)] uppercase tracking-wider mb-1">
               Laba Bersih Akhir
             </p>
@@ -1169,7 +1004,7 @@ export default function AdminFinance({ activeSubTab = 'events', onSubTabChange }
         </div>
 
         {/* Table of Events in Recap */}
-        <div className="bg-[var(--admin-surface)] border border-[var(--admin-border)] rounded-2xl overflow-hidden shadow-[var(--admin-shadow)]">
+        <div className="bg-[var(--admin-surface)] border border-[var(--admin-border)] rounded-xl overflow-hidden shadow-[var(--admin-shadow)]">
           <div className="p-4 bg-[var(--admin-hover-bg)] border-b border-[var(--admin-border)] font-bold text-xs sm:text-sm text-[var(--admin-text-main)] font-heading">
             Rincian Performa per Event
           </div>
@@ -1220,7 +1055,7 @@ export default function AdminFinance({ activeSubTab = 'events', onSubTabChange }
     return (
       <div className="space-y-6 max-w-6xl">
         {/* All-Time Target */}
-        <div className="bg-[var(--admin-surface)] border border-[var(--admin-border)] p-6 rounded-2xl shadow-[var(--admin-shadow)]">
+        <div className="bg-[var(--admin-surface)] border border-[var(--admin-border)] p-6 rounded-xl shadow-[var(--admin-shadow)]">
           <h3 className="text-[var(--admin-accent)] font-bold mb-4 flex items-center gap-2 text-sm sm:text-base font-heading">
             <FiTarget /> Target Keuntungan Keseluruhan Bisnis
           </h3>
@@ -1264,7 +1099,7 @@ export default function AdminFinance({ activeSubTab = 'events', onSubTabChange }
         </div>
 
         {/* Monthly Target */}
-        <div className="bg-[var(--admin-surface)] border border-[var(--admin-border)] p-6 rounded-2xl shadow-[var(--admin-shadow)]">
+        <div className="bg-[var(--admin-surface)] border border-[var(--admin-border)] p-6 rounded-xl shadow-[var(--admin-shadow)]">
           <h3 className="text-[var(--admin-accent)] font-bold mb-4 flex items-center gap-2 text-sm sm:text-base font-heading">
             <FiCalendar /> Target Keuntungan Bulanan
           </h3>
@@ -1318,7 +1153,7 @@ export default function AdminFinance({ activeSubTab = 'events', onSubTabChange }
         </div>
 
         {/* Custom Targets List */}
-        <div className="bg-[var(--admin-surface)] border border-[var(--admin-border)] p-6 rounded-2xl shadow-[var(--admin-shadow)]">
+        <div className="bg-[var(--admin-surface)] border border-[var(--admin-border)] p-6 rounded-xl shadow-[var(--admin-shadow)]">
           <h3 className="text-[var(--admin-accent)] font-bold mb-4 flex items-center gap-2 text-sm sm:text-base font-heading">
             <FiBox /> Target Kustom (Peralatan & Milestone)
           </h3>
@@ -1365,7 +1200,7 @@ export default function AdminFinance({ activeSubTab = 'events', onSubTabChange }
               />
               <button
                 type="submit"
-                className="px-5 py-2.5 bg-yellow-500 hover:bg-yellow-400 text-ink-900 font-bold text-xs rounded-xl shadow-sm transition flex items-center gap-1.5 shrink-0"
+                className="px-5 py-2.5 bg-yellow-500 hover:bg-yellow-400 text-ink-900 font-bold text-xs rounded-xl transition flex items-center gap-1.5 shrink-0"
               >
                 <FiPlus /> Tambah Target
               </button>
@@ -1386,7 +1221,7 @@ export default function AdminFinance({ activeSubTab = 'events', onSubTabChange }
   return (
     <div className="space-y-6">
       {/* Top Banner */}
-      <div className="bg-white border border-line rounded-2xl p-5 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div className="bg-white border border-line rounded-xl p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
           <h2 className="text-xl sm:text-2xl font-bold font-heading text-ink-900">
             Kas
@@ -1397,7 +1232,7 @@ export default function AdminFinance({ activeSubTab = 'events', onSubTabChange }
           <button
             type="button"
             onClick={downloadRecapPDF}
-            className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-white hover:bg-bg text-ink-700 border border-line shadow-2xs transition flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-white hover:bg-bg text-ink-700 border border-line transition flex items-center gap-1.5 cursor-pointer"
           >
             <FiDownload /> Unduh Laporan PDF
           </button>
@@ -1416,8 +1251,8 @@ export default function AdminFinance({ activeSubTab = 'events', onSubTabChange }
               onClick={() => switchTab(tab.id)}
               className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all whitespace-nowrap cursor-pointer ${
                 isActive
-                  ? 'bg-yellow-400 text-ink-900 shadow-xs'
-                  : 'bg-white hover:bg-bg text-ink-700 hover:text-ink-900 border border-line shadow-2xs'
+                  ? 'bg-yellow-400 text-ink-900'
+                  : 'bg-white hover:bg-bg text-ink-700 hover:text-ink-900 border border-line'
               }`}
             >
               <Icon size={16} />

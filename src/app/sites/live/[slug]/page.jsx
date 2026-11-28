@@ -187,14 +187,14 @@ export default function LiveSessionPage({ params }) {
               </div>
 
               {/* Pulsing Live Badge */}
-              <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold shadow-2xs">
+              <span className="inline-flex items-center gap-2 px-3 py-1 rounded-xs bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold shadow-2xs">
                 <span className="relative flex w-2 h-2">
                   <span className="absolute inline-flex w-full h-full rounded-full bg-emerald-500 opacity-60 animate-ping" />
                   <span className="relative inline-flex w-2 h-2 rounded-full bg-emerald-600" />
                 </span>
                 <span>LIVE</span>
                 {updatedAt && (
-                  <span className="font-mono text-emerald-600/80 text-[11px] tabular-nums">
+                  <span className="font-mono text-emerald-600/80 text-xs tabular-nums">
                     {updatedAt.toLocaleTimeString('id-ID', {
                       hour: '2-digit',
                       minute: '2-digit',
@@ -207,7 +207,7 @@ export default function LiveSessionPage({ params }) {
 
             {/* Event Title */}
             <motion.div {...fadeUp(0.06)} className="pt-2">
-              <span className="text-[10px] uppercase tracking-wider text-yellow-800 bg-yellow-100 px-2 py-0.5 rounded-md font-bold border border-yellow-300/80">
+              <span className="text-xs uppercase tracking-wider text-yellow-800 bg-yellow-100 px-2 py-0.5 rounded-md font-bold border border-yellow-300/80">
                 Pencatatan Live
               </span>
               <h1 className="text-2xl sm:text-3xl font-heading font-extrabold text-slate-900 mt-2 leading-tight">
@@ -233,13 +233,13 @@ export default function LiveSessionPage({ params }) {
               className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-amber-500 via-yellow-400 to-amber-500 text-slate-950 p-6 shadow-xs border border-yellow-300"
             >
               <div className="relative">
-                <p className="text-[11px] uppercase tracking-wider text-slate-900/80 font-bold">
+                <p className="text-xs uppercase tracking-wider text-slate-900/80 font-bold">
                   Estimasi sharing profit
                 </p>
                 <p className="text-4xl sm:text-5xl font-heading font-black text-slate-950 mt-2 tabular-nums tracking-tight">
                   <AnimatedNumber value={sharing} format={formatRp} />
                 </p>
-                <div className="inline-flex items-center gap-1.5 mt-3.5 px-3 py-1 rounded-full bg-slate-950/10 border border-slate-950/15 text-xs text-slate-900 font-semibold tabular-nums">
+                <div className="inline-flex items-center gap-1.5 mt-3.5 px-3 py-1 rounded-xs bg-slate-950/10 border border-slate-950/15 text-xs text-slate-900 font-semibold tabular-nums">
                   {percent ? (
                     `${Number(event.share_percent || 0)}% dari pemasukan sesi`
                   ) : (
@@ -269,7 +269,7 @@ export default function LiveSessionPage({ params }) {
                   <p className="text-2xl font-heading font-black text-slate-900 mt-2.5 tabular-nums">
                     <AnimatedNumber value={c.value} />
                   </p>
-                  <p className="text-[10px] uppercase tracking-wider text-slate-500 font-bold mt-0.5">
+                  <p className="text-xs uppercase tracking-wider text-slate-500 font-bold mt-0.5">
                     {c.label}
                   </p>
                 </div>
@@ -287,7 +287,7 @@ export default function LiveSessionPage({ params }) {
                     transition={{ duration: 0.9, ease: 'easeOut', delay: 0.3 }}
                   />
                 </div>
-                <div className="flex items-center justify-between text-[11px] text-slate-500 mt-2 font-medium">
+                <div className="flex items-center justify-between text-xs text-slate-500 mt-2 font-medium">
                   <span>Rasio Voucher</span>
                   <span className="font-bold text-slate-700">
                     {Math.round((voucherCount / sessions.length) * 100)}% sesi memakai voucher
@@ -318,7 +318,7 @@ export default function LiveSessionPage({ params }) {
                 <div className="max-h-[480px] overflow-y-auto pr-1 space-y-4">
                   {groups.map((g) => (
                     <div key={g.date}>
-                      <p className="text-[11px] uppercase tracking-wider text-slate-400 font-bold mb-2 px-1">
+                      <p className="text-xs uppercase tracking-wider text-slate-400 font-bold mb-2 px-1">
                         {g.date} · {g.items.length} sesi
                       </p>
                       <div className="divide-y divide-slate-100">
@@ -337,7 +337,7 @@ export default function LiveSessionPage({ params }) {
                                 </span>
                                 {!percent && (
                                   <span
-                                    className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
+                                    className={`text-xs font-bold px-2.5 py-0.5 rounded-xs ${
                                       s.no_voucher
                                         ? 'bg-slate-100 text-slate-700'
                                         : 'bg-yellow-100 text-yellow-900 border border-yellow-300/80'
@@ -367,7 +367,7 @@ export default function LiveSessionPage({ params }) {
             </motion.div>
 
             {/* Auto refresh note */}
-            <motion.p {...fadeUp(0.3)} className="text-center text-[11px] text-slate-400 pt-1 pb-4">
+            <motion.p {...fadeUp(0.3)} className="text-center text-xs text-slate-400 pt-1 pb-4">
               Diperbarui otomatis setiap {REFRESH_MS / 1000} detik
             </motion.p>
           </div>

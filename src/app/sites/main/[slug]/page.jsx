@@ -1,27 +1,10 @@
 import { notFound, redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { RESERVED_SLUGS } from '@/lib/reservedSlugs';
 
 export const dynamic = 'force-dynamic';
 
-const RESERVED = new Set([
-  'admin',
-  'queue',
-  'short',
-  'links',
-  'bio',
-  'sesi',
-  'pricelist',
-  'paket',
-  'jadwal',
-  'galeri',
-  'kalkulator',
-  'login',
-  'api',
-  'sites',
-  'display',
-  'qr',
-  'crew',
-]);
+const RESERVED = new Set(RESERVED_SLUGS);
 
 export default async function ShortRedirect({ params }) {
   const { slug } = await params;

@@ -6,13 +6,12 @@ import { FiSave, FiPlus, FiTrash2, FiUser, FiMapPin, FiCheckCircle, FiCreditCard
 import { supabase } from '@/lib/supabase';
 import { SITE_PROFILE_KEY, DEFAULT_PROFILE, normalizeProfile } from '@/lib/siteProfile';
 import { DEFAULT_TNC } from '@/lib/pricelistDefaults';
-import Button from '@/components/ui/Button';
-import Input from '@/components/ui/Input';
+import { Btn as Button, Field as Input } from '@/components/admin/PhotoboxUi';
 import CustomListbox from '@/components/ui/CustomListbox';
 import { SERVICE_ICONS } from '@/lib/serviceIcons';
 import { Skeleton } from '@/components/ui/Skeleton';
 
-const card = 'bg-surface border border-line rounded-2xl p-5 sm:p-6 shadow-card space-y-4';
+const card = 'bg-surface border border-line rounded-xl p-5 sm:p-6 space-y-4';
 
 function CardTitle({ icon: Icon, children }) {
   return (
@@ -96,7 +95,7 @@ export default function AdminProfil() {
 
   return (
     <div className="space-y-6 max-w-4xl">
-      <div className="bg-surface border border-line rounded-2xl p-5 sm:p-6 shadow-card flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-surface border border-line rounded-xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <h2 className="text-xl sm:text-2xl font-bold text-ink-900 font-heading">Profil</h2>
         <div className="flex items-center gap-2 overflow-x-auto shrink-0">
           <Button variant="primary" icon={FiSave} loading={saving} disabled={!dirty} onClick={save}>
@@ -106,7 +105,7 @@ export default function AdminProfil() {
       </div>
 
       {loadError && (
-        <div className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-red-50 border border-red-200 text-sm text-danger" role="alert">
+        <div className="flex items-center justify-between gap-3 p-4 rounded-xl bg-red-50 border border-red-200 text-sm text-danger" role="alert">
           <span className="font-semibold">Gagal memuat profil dari database.</span>
           <Button variant="secondary" size="sm" onClick={load}>Coba Lagi</Button>
         </div>

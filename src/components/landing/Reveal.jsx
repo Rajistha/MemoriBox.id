@@ -36,7 +36,7 @@ export function Reveal({ children, as: Tag = 'div', delay = 0, className = '' })
     <Tag
       ref={ref}
       style={{ transitionDelay: hidden ? '0ms' : `${delay}ms` }}
-      className={`transition-[opacity,translate] duration-700 ease-out ${hidden ? 'opacity-0 translate-y-6' : 'opacity-100 translate-y-0'} ${className}`}
+      className={`transition-[opacity,translate,scale,rotate] duration-700 spring ${hidden ? 'opacity-0 translate-y-8 scale-95 -rotate-1' : 'opacity-100 translate-y-0 scale-100 rotate-0'} ${className}`}
     >
       {children}
     </Tag>

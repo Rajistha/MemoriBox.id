@@ -54,6 +54,17 @@ export async function getSiteProfile() {
   return normalizeProfile(pickSetting(await getSettingsRows(), SITE_PROFILE_KEY));
 }
 
+/** Seluruh lokasi offline aktif (dipakai halaman profil /lokasi/[slug] dan peta situs). */
+export async function getOfflineLocations() {
+  return normalizeLocations(pickSetting(await getSettingsRows(), OFFLINE_KEY)).filter((l) => l.active && isAllowedImage(l.image_url));
+}
+
+/** Satu lokasi menurut slug; null bila tidak ada atau disembunyikan. Foto tambahan disaring agar aman bagi next/image. */
+export async function getOfflineLocation(slug) {
+  const loc = (await getOfflineLocations()).find((l) => l.slug === slug);
+  return loc ? { ...loc, photos: loc.photos.filter(isAllowedImage) } : null;
+}
+
 /** Paket layanan saja (dipakai halaman detail /paket/[id]). */
 export async function getPackages() {
   const saved = pickSetting(await getSettingsRows(), 'pricelist');
@@ -107,7 +118,7 @@ export async function getLandingData() {
   };
 }
 
-/** Profil + daftar tautan untuk link.memoribox.id (diatur dari menu Tautan di admin). */
+/** Profil + daftar tautan untuk bio.memoribox.id (diatur dari menu Tautan di admin). */
 export async function getLinktree() {
   const sb = getClient();
   const rows = sb ? await safe(sb.from('settings').select('key,value').eq('key', 'linktree'), []) : [];

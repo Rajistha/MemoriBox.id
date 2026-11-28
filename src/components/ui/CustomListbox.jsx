@@ -34,7 +34,7 @@ export function CustomListbox({
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full h-11 px-3.5 rounded-xl border border-line bg-surface text-ink-900 text-sm flex items-center justify-between text-left focus:outline-none focus:ring-2 focus:ring-yellow-500 transition duration-150"
+        className="w-full h-11 px-3.5 rounded-xl border border-line bg-surface text-ink-900 text-sm flex items-center justify-between text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-500 transition duration-150"
       >
         <span className={selectedOption ? 'font-medium' : 'text-ink-300'}>
           {selectedOption ? selectedOption.label : placeholder}

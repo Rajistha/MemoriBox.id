@@ -22,7 +22,7 @@ const CELL = {
   past: 'text-ink-300 cursor-default',
   available: 'text-ink-900 hover:bg-yellow-50',
   limited: 'text-ink-500 bg-gray-50 hover:bg-yellow-50',
-  booked: 'bg-yellow-500 text-ink-900 font-extrabold hover:bg-yellow-600',
+  booked: 'bg-yellow-500 text-ink-900 font-bold hover:bg-yellow-400',
 };
 
 export function AvailabilityBoard({ events = [] }) {
@@ -90,7 +90,7 @@ export function AvailabilityBoard({ events = [] }) {
         type="button"
         disabled={status === 'past'}
         onClick={() => pick(d)}
-        className={`aspect-square sm:aspect-4/3 rounded-xl text-sm flex flex-col items-center justify-center transition-colors ${CELL[status]} ${
+        className={`aspect-square sm:aspect-4/3 rounded-sm text-sm flex flex-col items-center justify-center transition-colors ${CELL[status]} ${
           isToday ? 'ring-2 ring-ink-900 ring-inset' : ''
         }`}
         aria-label={`${d} ${MONTHS[cursor.m]} ${cursor.y}: ${
@@ -99,7 +99,7 @@ export function AvailabilityBoard({ events = [] }) {
         aria-current={isToday ? 'date' : undefined}
       >
         <span className="font-semibold">{d}</span>
-        {status === 'booked' && <span className="hidden sm:block text-[10px] font-bold leading-none mt-0.5">Terisi</span>}
+        {status === 'booked' && <span className="hidden sm:block text-xs font-bold leading-none mt-0.5">Terisi</span>}
       </button>
     );
   }
@@ -107,11 +107,11 @@ export function AvailabilityBoard({ events = [] }) {
   return (
     <div className="grid lg:grid-cols-12 gap-6 items-stretch">
       {/* Daftar acara */}
-      <section className="lg:col-span-5 rounded-3xl border border-line bg-surface shadow-card p-5 sm:p-6 flex flex-col">
-        <h2 className="font-heading font-extrabold text-xl text-ink-900">Acara terjadwal</h2>
+      <section className="lg:col-span-5 rounded-sm border border-line bg-surface shadow-card p-5 sm:p-6 flex flex-col">
+        <h2 className="font-heading font-bold text-xl text-ink-900">Acara terjadwal</h2>
 
         {pageEvents.length === 0 ? (
-          <p className="mt-5 flex-1 rounded-2xl border border-dashed border-ink-300 p-6 text-sm text-ink-700">
+          <p className="mt-5 flex-1 rounded-sm border border-dashed border-ink-300 p-6 text-sm text-ink-700">
             Belum ada acara terjadwal. Semua tanggal masih tersedia.
           </p>
         ) : (
@@ -120,9 +120,9 @@ export function AvailabilityBoard({ events = [] }) {
               const d = new Date(`${ev.date}T00:00:00`);
               return (
                 <li key={ev.id} className="flex items-center gap-4 py-3.5">
-                  <div className="size-14 shrink-0 rounded-xl bg-yellow-500 text-ink-900 flex flex-col items-center justify-center leading-none">
-                    <span className="text-xl font-extrabold">{d.getDate()}</span>
-                    <span className="text-[10px] font-bold uppercase mt-1">{MONTHS_SHORT[d.getMonth()]}</span>
+                  <div className="size-14 shrink-0 rounded-sm bg-yellow-500 text-ink-900 flex flex-col items-center justify-center leading-none">
+                    <span className="text-xl font-bold">{d.getDate()}</span>
+                    <span className="text-xs font-bold uppercase mt-1">{MONTHS_SHORT[d.getMonth()]}</span>
                   </div>
                   <div className="min-w-0">
                     <p className="font-semibold text-ink-900 truncate">{ev.name}</p>
@@ -146,7 +146,7 @@ export function AvailabilityBoard({ events = [] }) {
                 type="button"
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={page === 1}
-                className="size-11 rounded-full border border-line flex items-center justify-center hover:bg-yellow-50 disabled:opacity-40"
+                className="size-11 rounded-sm border border-line flex items-center justify-center hover:bg-yellow-50 disabled:opacity-40"
                 aria-label="Halaman sebelumnya"
               >
                 <FiChevronLeft />
@@ -155,7 +155,7 @@ export function AvailabilityBoard({ events = [] }) {
                 type="button"
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={page === totalPages}
-                className="size-11 rounded-full border border-line flex items-center justify-center hover:bg-yellow-50 disabled:opacity-40"
+                className="size-11 rounded-sm border border-line flex items-center justify-center hover:bg-yellow-50 disabled:opacity-40"
                 aria-label="Halaman berikutnya"
               >
                 <FiChevronRight />
@@ -167,23 +167,23 @@ export function AvailabilityBoard({ events = [] }) {
         <button
           type="button"
           onClick={() => askBooking('Halo Memoribox, saya ingin memesan photobooth. Mohon info ketersediaan dan paketnya.', 'Booking via WhatsApp')}
-          className="mt-5 h-12 rounded-full bg-yellow-500 text-ink-900 font-bold text-sm flex items-center justify-center gap-2 hover:bg-yellow-600 transition-colors"
+          className="mt-5 h-12 rounded-sm bg-yellow-500 text-ink-900 font-bold text-sm flex items-center justify-center gap-2 hover:bg-yellow-400 active:bg-yellow-600 btn-fx"
         >
           <SiWhatsapp className="text-lg" /> Booking via WhatsApp
         </button>
       </section>
 
       {/* Kalender */}
-      <section className="lg:col-span-7 rounded-3xl border border-line bg-surface shadow-card p-5 sm:p-6">
+      <section className="lg:col-span-7 rounded-sm border border-line bg-surface shadow-card p-5 sm:p-6">
         <div className="flex items-center justify-between gap-3 mb-5">
-          <h2 className="font-heading font-extrabold text-xl text-ink-900">
+          <h2 className="font-heading font-bold text-xl text-ink-900">
             {MONTHS[cursor.m]} {cursor.y}
           </h2>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => move(-1)}
-              className="size-11 rounded-full border border-line flex items-center justify-center hover:bg-yellow-50"
+              className="size-11 rounded-sm border border-line flex items-center justify-center hover:bg-yellow-50"
               aria-label="Bulan sebelumnya"
             >
               <FiChevronLeft />
@@ -191,7 +191,7 @@ export function AvailabilityBoard({ events = [] }) {
             <button
               type="button"
               onClick={() => move(1)}
-              className="size-11 rounded-full border border-line flex items-center justify-center hover:bg-yellow-50"
+              className="size-11 rounded-sm border border-line flex items-center justify-center hover:bg-yellow-50"
               aria-label="Bulan berikutnya"
             >
               <FiChevronRight />

@@ -4,26 +4,18 @@ import React, { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import toast from 'react-hot-toast';
 import {
-  FiTrendingUp,
-  FiTarget,
   FiArrowUpRight,
-  FiActivity,
-  FiPieChart,
   FiCalendar,
-  FiStar,
-  FiPercent,
-  FiList,
   FiDollarSign,
   FiFileText,
   FiImage,
   FiUsers,
   FiCamera,
   FiRefreshCw,
-  FiDownload,
   FiCheckCircle,
-  FiVolume2,
+  FiChevronRight,
 } from 'react-icons/fi';
-import { format, getDaysInMonth, getDate, parseISO } from 'date-fns';
+import { format, parseISO, differenceInCalendarDays } from 'date-fns';
 import {
   LineChart,
   Line,
@@ -40,9 +32,70 @@ import {
 import { formatRupiah } from '@/lib/utils';
 import { eventTotal, eventSharing, SHARING_SOURCE } from '@/lib/photoSession';
 import ErrorState from '@/components/ui/ErrorState';
-import { unwrap } from '@/lib/db';
+import { unwrap, fetchAllRows } from '@/lib/db';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { SITE_PROFILE_KEY, normalizeProfile } from '@/lib/siteProfile';
+import { fetchAllBranches, photoboxApi, mapLimit } from '@/lib/photobox';
+import { loadReports, computeShare } from '@/lib/revenueShare';
+
+// Dashboard memakai palet ink + kuning dari token desain: kartu putih bergaris halus, satu kartu gelap sebagai sorotan.
+const Eyebrow = ({ children, className = '' }) => (
+  <p className={`text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-500 ${className}`}>{children}</p>
+);
+
+/** Panel putih berjudul dengan tautan aksi opsional di kanan atas. */
+function Panel({ title, action, onAction, children, className = '' }) {
+  return (
+    <section className={`bg-white border border-line rounded-xl ${className}`}>
+      <header className="flex items-center justify-between gap-3 px-5 sm:px-6 pt-5">
+        <h3 className="font-heading font-semibold text-[15px] text-ink-900 tracking-tight">{title}</h3>
+        {action && (
+          <button
+            type="button"
+            onClick={onAction}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-ink-700 hover:text-ink-900 min-h-11 -my-3 cursor-pointer"
+          >
+            {action}
+            <FiArrowUpRight size={13} aria-hidden="true" />
+          </button>
+        )}
+      </header>
+      <div className="px-5 sm:px-6 pb-5 sm:pb-6 pt-4">{children}</div>
+    </section>
+  );
+}
+
+/** Sel ikhtisar dalam grid garis halus: label kecil, angka, keterangan. Bisa diklik bila `onClick` diberikan. */
+function Metric({ label, value, hint, tone, onClick }) {
+  const Tag = onClick ? 'button' : 'div';
+  return (
+    <Tag
+      type={onClick ? 'button' : undefined}
+      onClick={onClick}
+      className={`bg-white text-left px-5 py-5 min-w-0 ${onClick ? 'hover:bg-bg transition-colors cursor-pointer' : ''}`}
+    >
+      <Eyebrow>{label}</Eyebrow>
+      <p className={`mt-2 font-heading font-semibold text-xl sm:text-[22px] tracking-tight tabular-nums truncate ${tone || 'text-ink-900'}`}>{value}</p>
+      {hint && <p className="mt-1 text-xs text-ink-500 truncate">{hint}</p>}
+    </Tag>
+  );
+}
+
+/** Batang kemajuan tipis. */
+function Progress({ label, value, percent, hint }) {
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-sm font-medium text-ink-700">{label}</span>
+        <span className="text-sm font-semibold text-ink-900 tabular-nums">{value}</span>
+      </div>
+      <div className="mt-2.5 h-1.5 rounded-full bg-bg overflow-hidden">
+        <div className="h-full rounded-full bg-yellow-500 transition-all duration-700" style={{ width: `${percent}%` }} />
+      </div>
+      <p className="mt-1.5 text-xs text-ink-500 tabular-nums">{hint}</p>
+    </div>
+  );
+}
 
 export default function AdminDashboard({ onSelectTab }) {
   const [loading, setLoading] = useState(true);
@@ -94,6 +147,65 @@ export default function AdminDashboard({ onSelectTab }) {
   const [upcomingSchedules, setUpcomingSchedules] = useState([]);
   const [pastSchedules, setPastSchedules] = useState([]);
 
+  // Ringkasan tambahan: dimuat terpisah dan bersifat opsional, jadi kegagalan di sini tidak merusak dashboard utama.
+  const [extras, setExtras] = useState({
+    invoices: { count: 0, amount: 0, overdue: 0 },
+    bioClicks: 0,
+    shortClicks: 0,
+    reviews: { count: 0, avg: 0 },
+    shareUnpaid: { count: 0, amount: 0 },
+  });
+  const [pbox, setPbox] = useState({ state: 'loading', income: 0, trx: 0 }); // state: loading | ready | error
+
+  const fetchExtras = async () => {
+    const [docs, shorts, revs, linktree, reports] = await Promise.allSettled([
+      supabase.from('documents').select('doc_type,status,due_date,total_amount,down_payment,balance_due'),
+      supabase.from('short_links').select('clicks'),
+      supabase.from('reviews').select('rating'),
+      supabase.from('settings').select('value').eq('key', 'linktree').maybeSingle(),
+      loadReports(),
+    ]);
+    const rows = (r) => (r.status === 'fulfilled' && !r.value?.error ? r.value?.data || [] : []);
+
+    const todayStr = format(new Date(), 'yyyy-MM-dd');
+    const open = rows(docs).filter(
+      (d) => String(d.doc_type || '').toLowerCase() === 'invoice' && ['unpaid', 'partial'].includes(d.status),
+    );
+    const invoices = {
+      count: open.length,
+      amount: open.reduce((s, d) => s + (Number(d.balance_due) || Math.max(0, Number(d.total_amount || 0) - Number(d.down_payment || 0))), 0),
+      overdue: open.filter((d) => d.due_date && d.due_date < todayStr).length,
+    };
+
+    const bioLinks = linktree.status === 'fulfilled' ? linktree.value?.data?.value?.links : null;
+    const bioClicks = Array.isArray(bioLinks) ? bioLinks.reduce((s, l) => s + (Number(l.clicks) || 0), 0) : 0;
+    const shortClicks = rows(shorts).reduce((s, l) => s + (Number(l.clicks) || 0), 0);
+
+    const ratings = rows(revs).map((r) => Number(r.rating) || 0).filter(Boolean);
+    const reviews = { count: ratings.length, avg: ratings.length ? ratings.reduce((a, b) => a + b, 0) / ratings.length : 0 };
+
+    const unpaidReports = reports.status === 'fulfilled' ? (reports.value?.items || []).filter((r) => !r.paidAt) : [];
+    const shareUnpaid = { count: unpaidReports.length, amount: unpaidReports.reduce((s, r) => s + computeShare(r).partnerTotal, 0) };
+
+    setExtras({ invoices, bioClicks, shortClicks, reviews, shareUnpaid });
+  };
+
+  // Pemasukan Photobox bulan ini: jumlah dashboard bulanan seluruh booth dari API photobox.
+  const fetchPhotobox = async (signal, isRefresh = false) => {
+    if (isRefresh) setPbox((p) => ({ ...p, state: 'loading' }));
+    try {
+      const branches = await fetchAllBranches(signal);
+      const now = new Date();
+      const rowsPb = await mapLimit(branches, 4, async (b) => {
+        const o = await photoboxApi('dashboards', { query: { month: now.getMonth() + 1, year: now.getFullYear(), branchInformationId: b.id }, signal });
+        return { income: Number(o?.totalIncome) || 0, trx: Number(o?.totalTransaction) || 0 };
+      });
+      setPbox({ state: 'ready', income: rowsPb.reduce((s, r) => s + r.income, 0), trx: rowsPb.reduce((s, r) => s + r.trx, 0) });
+    } catch (err) {
+      if (err?.name !== 'AbortError') setPbox({ state: 'error', income: 0, trx: 0 });
+    }
+  };
+
   const fetchDashboardData = async (isRefresh = false) => {
     if (isRefresh) setLoading(true);
     setLoadError(false);
@@ -101,14 +213,14 @@ export default function AdminDashboard({ onSelectTab }) {
       // Acara dimuat ringkas (sesi hanya voucher/print): dashboard hanya butuh total, bukan riwayat sesi.
       const [eRes, tRes, sRes, schRes] = await Promise.all([
         supabase.rpc('admin_events_compact'),
-        supabase.from('transactions').select('*'),
+        fetchAllRows(() => supabase.from('transactions').select('*').order('id', { ascending: true })),
         supabase.from('settings').select('*'),
         supabase.from('booked_dates').select('*').order('date', { ascending: true }),
       ]);
 
       const events = [...(unwrap(eRes) || [])].sort((a, b) => String(a.date).localeCompare(String(b.date)));
       // Baris sharing otomatis dibuat database; sharing sudah dihitung dari sesi (calcEventFin), jadi jangan dihitung dua kali.
-      const transactions = (unwrap(tRes) || []).filter((t) => t.auto_source !== SHARING_SOURCE);
+      const transactions = (tRes || []).filter((t) => t.auto_source !== SHARING_SOURCE);
       const settingsData = unwrap(sRes) || [];
       const schedules = unwrap(schRes) || [];
 
@@ -297,15 +409,19 @@ export default function AdminDashboard({ onSelectTab }) {
   };
 
   useEffect(() => {
-    let ignore = false;
+    const controller = new AbortController();
     async function init() {
-      await fetchDashboardData(false);
+      await Promise.all([fetchDashboardData(false), fetchExtras(), fetchPhotobox(controller.signal)]);
     }
     init();
-    return () => {
-      ignore = true;
-    };
+    return () => controller.abort();
   }, []);
+
+  const refreshAll = () => {
+    fetchDashboardData(true);
+    fetchExtras();
+    fetchPhotobox(undefined, true);
+  };
 
   const formatIDR = (num) => {
     return formatRupiah(num);
@@ -313,11 +429,11 @@ export default function AdminDashboard({ onSelectTab }) {
 
   // Warna grafik memakai token desain (globals.css), bukan hex baru.
   const PIE_COLORS = [
+    'var(--color-ink-900)',
     'var(--color-yellow-500)',
-    'var(--color-success)',
-    'var(--color-warning)',
-    'var(--color-ink-300)',
     'var(--color-yellow-700)',
+    'var(--color-ink-500)',
+    'var(--color-ink-300)',
   ];
 
   const allTimeTarget = targets.allTime || 1;
@@ -335,7 +451,7 @@ export default function AdminDashboard({ onSelectTab }) {
   if (loading) {
     return (
       <div className="space-y-6 max-w-6xl" aria-busy="true">
-        <Skeleton className="h-20 w-full" />
+        <Skeleton className="h-56 w-full" />
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {[0, 1, 2, 3].map((i) => (
             <Skeleton key={i} className="h-28" />
@@ -349,17 +465,8 @@ export default function AdminDashboard({ onSelectTab }) {
   const today = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const netPositive = (stats.netProfit || 0) >= 0;
 
-  const kpis = [
-    { label: 'Pemasukan Event', value: formatIDR(stats.totalEventIncome), icon: FiDollarSign },
-    {
-      label: 'Laba Bersih',
-      value: formatIDR(stats.netProfit),
-      icon: FiTrendingUp,
-      tone: netPositive ? 'text-success' : 'text-danger',
-    },
-    { label: 'Margin Keuntungan', value: `${insightStats.profitMargin.toFixed(1)}%`, icon: FiPercent },
-    { label: 'Event Terdata', value: `${insightStats.totalEvents || 0} acara`, icon: FiCalendar },
-  ];
+  const totalOutflow = (stats.totalEventExpense || 0) + (stats.totalOperationalExpense || 0);
+  const pctText = `${insightStats.profitMargin.toFixed(1).replace('.', ',')}%`;
 
   const shortcuts = [
     { id: 'finance_invoice', label: 'Invoice', icon: FiFileText },
@@ -370,270 +477,260 @@ export default function AdminDashboard({ onSelectTab }) {
     { id: 'gallery', label: 'Galeri', icon: FiImage },
   ];
 
+  const pboxValue = pbox.state === 'loading' ? '…' : pbox.state === 'error' ? '—' : formatIDR(pbox.income);
+  const pboxSub = pbox.state === 'ready' ? `${pbox.trx} transaksi` : pbox.state === 'error' ? 'Gagal memuat dari server' : 'Memuat dari server';
+
+  // Ikhtisar 2 baris x 4 sel: kinerja keuangan, lalu operasional. Semua dari data nyata.
+  const overview = [
+    { label: 'Margin keuntungan', value: pctText, hint: 'Laba bersih dari pemasukan', tone: netPositive ? '' : 'text-danger' },
+    { label: 'Rata-rata laba / acara', value: formatIDR(insightStats.avgProfit), hint: `${insightStats.totalEvents || 0} acara terdata` },
+    { label: 'Pengeluaran operasional', value: formatIDR(stats.totalOperationalExpense), hint: 'Di luar biaya acara' },
+    { label: 'Acara terbaik', value: insightStats.topEventName, hint: `Laba ${formatIDR(insightStats.topEventProfit)}` },
+    { label: 'Photobox bulan ini', value: pboxValue, hint: pboxSub, tab: 'photobox' },
+    {
+      label: 'Invoice belum lunas',
+      value: formatIDR(extras.invoices.amount),
+      hint: extras.invoices.count ? `${extras.invoices.count} invoice${extras.invoices.overdue ? ` · ${extras.invoices.overdue} lewat jatuh tempo` : ''}` : 'Semua lunas',
+      tab: 'finance_invoice',
+      tone: extras.invoices.overdue ? 'text-danger' : '',
+    },
+    { label: 'Klik tautan', value: `${extras.bioClicks + extras.shortClicks}`, hint: `Bio ${extras.bioClicks} · Shortlink ${extras.shortClicks}`, tab: 'links' },
+    {
+      label: 'Ulasan klien',
+      value: extras.reviews.count ? `${extras.reviews.avg.toFixed(1).replace('.', ',')} / 5` : '-',
+      hint: `${extras.reviews.count} ulasan`,
+      tab: 'reviews',
+    },
+  ];
+
+  // Hal yang perlu ditindaklanjuti, dihitung dari data nyata.
+  const attention = [];
+  upcomingSchedules
+    .filter((sc) => differenceInCalendarDays(parseISO(sc.date), new Date()) <= 7)
+    .slice(0, 3)
+    .forEach((sc) => {
+      const d = differenceInCalendarDays(parseISO(sc.date), new Date());
+      attention.push({ key: `ev-${sc.id}`, title: sc.event_name || 'Event Booked', meta: d <= 0 ? 'Hari ini' : `H-${d}`, tab: 'schedule' });
+    });
+  if (extras.invoices.overdue > 0) {
+    attention.push({ key: 'inv-overdue', title: `${extras.invoices.overdue} invoice lewat jatuh tempo`, meta: 'Tagih klien', tab: 'finance_invoice', danger: true });
+  }
+  if (extras.shareUnpaid.count > 0) {
+    attention.push({ key: 'share', title: `${extras.shareUnpaid.count} laporan bagi hasil belum dibayar`, meta: formatIDR(extras.shareUnpaid.amount), tab: 'bagihasil' });
+  }
+  if (!targets.monthly) {
+    attention.push({ key: 'target', title: 'Target bulan ini belum diatur', meta: 'Atur target', tab: 'finance_target' });
+  }
+
+  const hour = new Date().getHours();
+  const greeting = hour < 11 ? 'Selamat pagi' : hour < 15 ? 'Selamat siang' : hour < 19 ? 'Selamat sore' : 'Selamat malam';
+  const go = (tab) => onSelectTab && onSelectTab(tab);
+
   return (
-    <div className="space-y-6 font-sans max-w-6xl">
-      {/* Header */}
-      <div className="bg-white border border-line rounded-2xl p-5 sm:p-6 shadow-card flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="font-heading font-bold text-2xl sm:text-3xl text-ink-900 tracking-tight">Dashboard</h2>
-          <p className="text-sm text-ink-500 mt-1">{today}</p>
+    <div className="space-y-8 font-sans max-w-6xl">
+      {/* Kepala halaman */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="min-w-0">
+          {/* Kepala halaman Dashboard satu-satunya: tanggal kecil di atas, sapaan sebagai judul. */}
+          <Eyebrow>{today}</Eyebrow>
+          <h2 className="font-heading font-semibold text-3xl tracking-tight text-ink-900 mt-1.5">{greeting}</h2>
         </div>
         <div className="flex items-center gap-2 overflow-x-auto shrink-0">
           <button
             type="button"
-            onClick={() => fetchDashboardData(true)}
-            className="h-11 px-4 text-sm font-semibold text-ink-700 bg-white hover:bg-yellow-50 border border-line rounded-xl transition-colors flex items-center gap-2 shrink-0 cursor-pointer"
+            onClick={refreshAll}
+            className="h-11 px-4 text-sm font-semibold text-ink-700 bg-white hover:bg-bg border border-line rounded-lg transition-colors flex items-center gap-2 shrink-0 cursor-pointer"
             aria-label="Segarkan data"
           >
-            <FiRefreshCw />
+            <FiRefreshCw size={15} />
             <span>Segarkan</span>
           </button>
           <button
             type="button"
-            onClick={() => onSelectTab && onSelectTab('finance_invoice')}
-            className="h-11 px-5 bg-yellow-500 hover:bg-yellow-600 text-ink-900 font-bold text-sm rounded-xl transition-colors flex items-center gap-2 shrink-0 cursor-pointer"
+            onClick={() => go('finance_invoice')}
+            className="h-11 px-5 bg-yellow-500 hover:bg-yellow-600 text-ink-900 font-bold text-sm rounded-lg transition-colors flex items-center gap-2 shrink-0 cursor-pointer"
           >
-            <FiFileText />
+            <FiFileText size={15} />
             <span>Buat Invoice</span>
           </button>
         </div>
       </div>
 
       {missingContacts.length > 0 && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-yellow-300 bg-yellow-50 p-4" role="status">
-          <p className="text-sm text-ink-900">
-            <span className="font-bold">Kontak belum lengkap:</span> {missingContacts.join(', ')}. Tombol WhatsApp dan bagian Kontak di website bergantung pada data ini.
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-line bg-white p-4 pl-5 relative overflow-hidden" role="status">
+          <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1 bg-yellow-500" />
+          <p className="text-sm text-ink-700">
+            <span className="font-semibold text-ink-900">Kontak belum lengkap:</span> {missingContacts.join(', ')}. Tombol WhatsApp dan bagian Kontak di website bergantung pada data ini.
           </p>
           <button
             type="button"
-            onClick={() => onSelectTab && onSelectTab('profil')}
-            className="h-11 px-5 rounded-xl bg-yellow-500 hover:bg-yellow-600 text-ink-900 font-bold text-sm shrink-0 cursor-pointer"
+            onClick={() => go('profil')}
+            className="h-11 px-5 rounded-lg bg-yellow-500 hover:bg-yellow-600 text-ink-900 font-bold text-sm shrink-0 cursor-pointer"
           >
             Lengkapi di Profil
           </button>
         </div>
       )}
 
-      {/* Ringkasan keuangan */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {kpis.map(({ label, value, icon: Icon, tone }) => (
-          <div key={label} className="bg-white border border-line rounded-2xl p-4 sm:p-5 shadow-card min-w-0">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs sm:text-sm font-semibold text-ink-500 truncate">{label}</span>
-              <span className="size-9 rounded-xl bg-yellow-100 text-yellow-800 flex items-center justify-center shrink-0">
-                <Icon className="text-base" />
-              </span>
-            </div>
-            <p className={`mt-3 font-heading font-bold text-xl sm:text-2xl tracking-tight truncate ${tone || 'text-ink-900'}`}>
-              {value}
+      {/* Sorotan: laba bersih */}
+      <section className="relative overflow-hidden rounded-xl bg-linear-to-br from-ink-900 via-ink-900 to-ink-700 text-white">
+        <span aria-hidden="true" className="pointer-events-none absolute -right-24 -top-28 size-96 rounded-full bg-yellow-500/15 blur-3xl" />
+        <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-yellow-500 to-transparent" />
+        <div className="relative grid lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] gap-8 lg:gap-12 p-6 sm:p-8">
+          <div className="min-w-0">
+            <Eyebrow className="text-yellow-500">Laba bersih</Eyebrow>
+            <p className={`mt-3 font-heading font-semibold text-4xl sm:text-5xl tracking-tight tabular-nums wrap-break-word ${netPositive ? 'text-white' : 'text-danger'}`}>
+              {formatIDR(stats.netProfit)}
             </p>
+            <p className="mt-2 text-sm text-ink-300">
+              Margin {pctText} dari {insightStats.totalEvents || 0} acara terdata
+            </p>
+
+            <div className="mt-7 max-w-md">
+              <div className="flex items-baseline justify-between gap-3 text-xs">
+                <span className="text-ink-300">Target bulan ini</span>
+                <span className="tabular-nums text-white font-semibold">
+                  {targets.monthly ? `${monthlyTercapaiRaw.toFixed(0)}%` : 'Belum diatur'}
+                </span>
+              </div>
+              <div className="mt-2.5 h-1.5 rounded-full bg-white/10 overflow-hidden">
+                <div className="h-full rounded-full bg-yellow-500 transition-all duration-700" style={{ width: `${targets.monthly ? monthlyTercapaiWidth : 0}%` }} />
+              </div>
+              <p className="mt-1.5 text-xs text-ink-300 tabular-nums">
+                {formatIDR(insightStats.thisMonthNetProfit)}
+                {targets.monthly ? ` dari ${formatIDR(targets.monthly)}` : ' laba bulan ini'}
+              </p>
+            </div>
           </div>
-        ))}
-      </div>
+
+          <dl className="divide-y divide-white/10 self-center border-y border-white/10">
+            {[
+              ['Laba bulan ini', formatIDR(insightStats.thisMonthNetProfit)],
+              ['Pemasukan event', formatIDR(stats.totalEventIncome)],
+              ['Total pengeluaran', formatIDR(totalOutflow)],
+            ].map(([k, v]) => (
+              <div key={k} className="flex items-baseline justify-between gap-4 py-3.5">
+                <dt className="text-sm text-ink-300">{k}</dt>
+                <dd className="font-heading font-semibold text-base sm:text-lg tabular-nums text-white truncate">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
 
       {/* Pintasan */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div className="flex items-center gap-2 overflow-x-auto pb-1">
         {shortcuts.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
             type="button"
-            onClick={() => onSelectTab && onSelectTab(id)}
-            className="group bg-white border border-line rounded-2xl p-4 min-h-16 text-left flex items-center gap-3 shadow-card hover:border-yellow-500 transition-colors cursor-pointer"
+            onClick={() => go(id)}
+            className="shrink-0 h-11 px-4 bg-white border border-line rounded-lg flex items-center gap-2.5 text-sm font-semibold text-ink-700 hover:text-ink-900 hover:border-ink-300 transition-colors cursor-pointer"
           >
-            <span className="size-10 rounded-xl bg-yellow-100 text-yellow-800 flex items-center justify-center shrink-0 group-hover:bg-yellow-500 group-hover:text-ink-900 transition-colors">
-              <Icon className="text-lg" />
-            </span>
-            <span className="font-heading font-bold text-sm text-ink-900 truncate">{label}</span>
+            <Icon size={15} className="text-ink-500" aria-hidden="true" />
+            <span>{label}</span>
           </button>
         ))}
       </div>
 
-      {/* 3. Target Omzet & Perkembangan Keuangan */}
+      {/* Ikhtisar */}
+      <section>
+        <Eyebrow className="mb-3">Ikhtisar</Eyebrow>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-line border border-line rounded-xl overflow-hidden">
+          {overview.map(({ tab, ...m }) => (
+            <Metric key={m.label} {...m} onClick={tab ? () => go(tab) : undefined} />
+          ))}
+        </div>
+      </section>
+
+      {/* Target dan grafik */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Kolom Kiri: Target & Line Chart (2 Kolom) */}
-        <div className="lg:col-span-2 space-y-6">
-          {/* Target Progress Card */}
-          <div className="bg-white border border-line rounded-2xl p-6 shadow-card space-y-5">
-            <div className="flex items-center justify-between pb-3 border-b border-line">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-yellow-100 border border-yellow-200 flex items-center justify-center text-yellow-800">
-                  <FiTarget className="text-sm" />
-                </div>
-                <div>
-                  <h3 className="font-heading font-bold text-base text-ink-900">
-                    Target Pendapatan
-                  </h3>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => onSelectTab && onSelectTab('finance_target')}
-                className="text-xs font-bold text-ink-700 bg-yellow-400 hover:bg-yellow-300 px-3 py-1.5 rounded-lg transition shadow-2xs cursor-pointer"
-              >
-                Atur Target
-              </button>
+        <div className="lg:col-span-2 space-y-6 min-w-0">
+          <Panel title="Target Pendapatan" action="Atur target" onAction={() => go('finance_target')}>
+            <div className="space-y-6">
+              <Progress
+                label="Target keseluruhan bisnis"
+                value={formatIDR(targets.allTime)}
+                percent={allTimeTercapaiWidth}
+                hint={`Terkumpul ${formatIDR(stats.netProfit)} · ${allTimeTercapaiRaw.toFixed(1)}% tercapai`}
+              />
+              <Progress
+                label={`Target bulan ini (${format(new Date(), 'MMMM yyyy')})`}
+                value={formatIDR(targets.monthly)}
+                percent={monthlyTercapaiWidth}
+                hint={`Bulan ini ${formatIDR(insightStats.thisMonthNetProfit)} · ${monthlyTercapaiRaw.toFixed(1)}% tercapai`}
+              />
             </div>
+          </Panel>
 
-            {/* Target Keseluruhan */}
-            <div>
-              <div className="flex justify-between items-center text-xs font-semibold text-ink-700 mb-2">
-                <span>Target Keseluruhan Bisnis</span>
-                <span className="tabular-nums text-ink-900 font-bold">{formatIDR(targets.allTime)}</span>
-              </div>
-              <div className="h-3 w-full bg-yellow-50 rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-yellow-400 rounded-full transition-all duration-700"
-                  style={{ width: `${allTimeTercapaiWidth}%` }}
-                />
-              </div>
-              <div className="flex justify-between mt-1.5 text-xs text-ink-500 font-medium">
-                <span>Terkumpul: {formatIDR(stats.netProfit)}</span>
-                <span className="text-emerald-600 font-bold">{allTimeTercapaiRaw.toFixed(1)}% Tercapai</span>
-              </div>
-            </div>
-
-            {/* Target Bulan Ini */}
-            <div>
-              <div className="flex justify-between items-center text-xs font-semibold text-ink-700 mb-2">
-                <span>Target Bulan Ini ({format(new Date(), 'MMMM yyyy')})</span>
-                <span className="tabular-nums text-ink-900 font-bold">{formatIDR(targets.monthly)}</span>
-              </div>
-              <div className="h-3 w-full bg-yellow-50 rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-amber-400 rounded-full transition-all duration-700"
-                  style={{ width: `${monthlyTercapaiWidth}%` }}
-                />
-              </div>
-              <div className="flex justify-between mt-1.5 text-xs text-ink-500 font-medium">
-                <span>Bulan Ini: {formatIDR(insightStats.thisMonthNetProfit)}</span>
-                <span className="text-emerald-600 font-bold">{monthlyTercapaiRaw.toFixed(1)}% Tercapai</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Line Chart: Perkembangan Pemasukan vs Pengeluaran */}
-          <div className="bg-white border border-line rounded-2xl p-6 shadow-card flex flex-col">
-            <div className="flex items-center justify-between mb-4 pb-3 border-b border-line">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-yellow-100 border border-yellow-200 flex items-center justify-center text-yellow-800">
-                  <FiActivity className="text-sm" />
-                </div>
-                <div>
-                  <h3 className="font-heading font-bold text-base text-ink-900">
-                    Perkembangan Keuangan Event
-                  </h3>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => onSelectTab && onSelectTab('finance_recap')}
-                className="text-xs font-semibold text-ink-700 bg-white hover:bg-bg border border-line px-3 py-1.5 rounded-lg transition shadow-2xs cursor-pointer"
-              >
-                Lihat Rekap
-              </button>
-            </div>
-
-            <div className="h-[280px] w-full pt-2">
+          <Panel title="Perkembangan Keuangan Event" action="Lihat rekap" onAction={() => go('finance_recap')}>
+            <div className="h-[280px] w-full">
               {chartData.length === 0 ? (
-                <p className="h-full flex items-center justify-center rounded-xl border border-dashed border-ink-300 text-sm text-ink-500 text-center px-4">
+                <p className="h-full flex items-center justify-center rounded-lg border border-dashed border-line text-sm text-ink-500 text-center px-4">
                   Belum ada data keuangan. Grafik tampil setelah ada acara dan transaksi.
                 </p>
               ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-line)" vertical={false} />
-                  <XAxis
-                    dataKey="name"
-                    stroke="var(--color-ink-500)"
-                    fontSize={11}
-                    fontWeight={500}
-                    tickLine={false}
-                    axisLine={false}
-                    dy={10}
-                  />
-                  <YAxis
-                    stroke="var(--color-ink-500)"
-                    fontSize={11}
-                    fontWeight={500}
-                    tickLine={false}
-                    axisLine={false}
-                    tickFormatter={(val) => `${(val / 1000000).toFixed(1)}jt`}
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: 'var(--color-surface)',
-                      border: '1px solid var(--color-line)',
-                      borderRadius: '12px',
-                      color: 'var(--color-ink-900)',
-                      boxShadow: '0 4px 12px rgba(0, 0, 0, 0.08)',
-                      fontWeight: '600',
-                    }}
-                    itemStyle={{ fontSize: '12px' }}
-                    labelStyle={{ color: 'var(--color-ink-900)', fontSize: '11px', marginBottom: '4px', fontWeight: 'bold' }}
-                    formatter={(value) => formatIDR(value)}
-                  />
-                  <Legend iconType="circle" wrapperStyle={{ fontSize: '12px', paddingTop: '15px', fontWeight: '600' }} />
-                  <Line
-                    type="monotone"
-                    dataKey="Pemasukan"
-                    stroke="var(--color-success)"
-                    strokeWidth={2.5}
-                    dot={{ r: 4, fill: 'var(--color-success)', stroke: 'var(--color-surface)', strokeWidth: 2 }}
-                    activeDot={{ r: 6 }}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="Pengeluaran"
-                    stroke="var(--color-warning)"
-                    strokeWidth={2.5}
-                    dot={{ r: 4, fill: 'var(--color-warning)', stroke: 'var(--color-surface)', strokeWidth: 2 }}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-line)" vertical={false} />
+                    <XAxis dataKey="name" stroke="var(--color-ink-500)" fontSize={11} fontWeight={500} tickLine={false} axisLine={false} dy={10} />
+                    <YAxis
+                      stroke="var(--color-ink-500)"
+                      fontSize={11}
+                      fontWeight={500}
+                      tickLine={false}
+                      axisLine={false}
+                      tickFormatter={(val) => `${(val / 1000000).toFixed(1)}jt`}
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: 'var(--color-surface)',
+                        border: '1px solid var(--color-line)',
+                        borderRadius: '8px',
+                        color: 'var(--color-ink-900)',
+                        boxShadow: '0 4px 12px rgba(0, 0, 0, 0.08)',
+                        fontWeight: '600',
+                      }}
+                      itemStyle={{ fontSize: '12px' }}
+                      labelStyle={{ color: 'var(--color-ink-900)', fontSize: '11px', marginBottom: '4px', fontWeight: 'bold' }}
+                      formatter={(value) => formatIDR(value)}
+                    />
+                    <Legend iconType="circle" wrapperStyle={{ fontSize: '12px', paddingTop: '15px', fontWeight: '600' }} />
+                    <Line
+                      type="monotone"
+                      dataKey="Pemasukan"
+                      stroke="var(--color-yellow-600)"
+                      strokeWidth={2.5}
+                      dot={{ r: 3.5, fill: 'var(--color-yellow-600)', stroke: 'var(--color-surface)', strokeWidth: 2 }}
+                      activeDot={{ r: 6 }}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="Pengeluaran"
+                      stroke="var(--color-ink-900)"
+                      strokeWidth={2}
+                      dot={{ r: 3, fill: 'var(--color-ink-900)', stroke: 'var(--color-surface)', strokeWidth: 2 }}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
               )}
             </div>
-          </div>
+          </Panel>
         </div>
 
-        {/* Kolom Kanan: Kategori Beban Studio (1 Kolom) */}
-        <div className="bg-white border border-line rounded-2xl p-6 shadow-card flex flex-col justify-between">
-          <div>
-            <div className="flex items-center gap-2.5 pb-3 border-b border-line mb-4">
-              <div className="w-8 h-8 rounded-lg bg-yellow-100 border border-yellow-200 flex items-center justify-center text-yellow-800">
-                <FiPieChart className="text-sm" />
-              </div>
-              <div>
-                <h3 className="font-heading font-bold text-base text-ink-900">
-                  Pos Beban
-                </h3>
-              </div>
-            </div>
-
-            <div className="flex flex-col justify-center items-center relative min-h-[220px]">
-              {pieData.length === 0 ? (
-                <p className="w-full min-h-[200px] flex items-center justify-center rounded-xl border border-dashed border-ink-300 text-sm text-ink-500 text-center px-4">
-                  Belum ada pengeluaran tercatat.
-                </p>
-              ) : (
-              <>
-              <ResponsiveContainer width="100%" height={200}>
+        {/* Pos beban */}
+        <Panel title="Pos Beban" className="min-w-0">
+          {pieData.length === 0 ? (
+            <p className="min-h-[220px] flex items-center justify-center rounded-lg border border-dashed border-line text-sm text-ink-500 text-center px-4">
+              Belum ada pengeluaran tercatat.
+            </p>
+          ) : (
+            <>
+              <ResponsiveContainer width="100%" height={190}>
                 <PieChart>
-                  <Pie
-                    data={pieData}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={55}
-                    outerRadius={80}
-                    stroke="var(--color-surface)"
-                    strokeWidth={2}
-                    paddingAngle={3}
-                    dataKey="value"
-                  >
+                  <Pie data={pieData} cx="50%" cy="50%" innerRadius={58} outerRadius={82} stroke="var(--color-surface)" strokeWidth={2} paddingAngle={2} dataKey="value">
                     {pieData.map((entry, index) => (
-                      <Cell
-                        key={`cell-${index}`}
-                        fill={entry.name === 'Belum Ada' ? 'var(--color-line)' : PIE_COLORS[index % PIE_COLORS.length]}
-                      />
+                      <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />
                     ))}
                   </Pie>
                   <Tooltip
@@ -641,7 +738,7 @@ export default function AdminDashboard({ onSelectTab }) {
                     contentStyle={{
                       backgroundColor: 'var(--color-surface)',
                       border: '1px solid var(--color-line)',
-                      borderRadius: '12px',
+                      borderRadius: '8px',
                       fontSize: '12px',
                       color: 'var(--color-ink-900)',
                       boxShadow: '0 4px 12px rgba(0, 0, 0, 0.08)',
@@ -650,169 +747,79 @@ export default function AdminDashboard({ onSelectTab }) {
                   />
                 </PieChart>
               </ResponsiveContainer>
-
-              <div className="flex flex-wrap gap-x-3 gap-y-2 mt-4 w-full justify-center text-xs text-ink-700 font-medium">
+              <ul className="mt-4 divide-y divide-line border-t border-line">
                 {pieData.map((entry, idx) => (
-                  <div key={idx} className="flex items-center gap-1.5">
-                    <div
-                      className="w-2.5 h-2.5 rounded-full"
-                      style={{
-                        backgroundColor:
-                          entry.name === 'Belum Ada' ? 'var(--color-ink-300)' : PIE_COLORS[idx % PIE_COLORS.length],
-                      }}
-                    />
-                    <span>{entry.name}</span>
-                  </div>
+                  <li key={entry.name} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                    <span className="flex items-center gap-2.5 min-w-0 text-ink-700">
+                      <span className="size-2.5 rounded-full shrink-0" style={{ backgroundColor: PIE_COLORS[idx % PIE_COLORS.length] }} />
+                      <span className="truncate">{entry.name}</span>
+                    </span>
+                    <span className="font-semibold text-ink-900 tabular-nums shrink-0">{formatIDR(entry.value)}</span>
+                  </li>
                 ))}
-              </div>
-              </>
-              )}
-            </div>
-          </div>
-
-          <div className="pt-4 border-t border-line mt-4">
-            <div className="bg-yellow-50/70 border border-yellow-200/80 rounded-xl p-3.5 text-xs">
-              <span className="text-yellow-800 font-semibold block">Top Event Margin</span>
-              <p className="font-heading font-bold text-sm text-ink-900 mt-0.5 truncate">
-                {insightStats.topEventName}
-              </p>
-              <p className="text-yellow-800 font-bold mt-0.5">
-                Laba: {formatIDR(insightStats.topEventProfit)}
-              </p>
-            </div>
-          </div>
-        </div>
+              </ul>
+            </>
+          )}
+        </Panel>
       </div>
 
-      {/* 4. Jadwal Event Terdekat & Aktivitas Studio Terkini */}
+      {/* Jadwal dan perhatian */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Jadwal Terdekat */}
-        <div className="bg-white border border-line rounded-2xl p-6 shadow-card flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between pb-3 border-b border-line mb-4">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-yellow-100 border border-yellow-200 flex items-center justify-center text-yellow-800">
-                  <FiCalendar className="text-sm" />
-                </div>
-                <div>
-                  <h3 className="font-heading font-bold text-base text-ink-900">
-                    Jadwal Terdekat
-                  </h3>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => onSelectTab && onSelectTab('schedule')}
-                className="text-xs font-bold text-ink-700 bg-yellow-400 hover:bg-yellow-300 px-3 py-1.5 rounded-lg transition shadow-2xs cursor-pointer"
-              >
-                Semua Jadwal
-              </button>
-            </div>
-
-            <div className="space-y-2.5 max-h-[300px] overflow-y-auto pr-1">
-              {upcomingSchedules.length > 0 ? (
-                upcomingSchedules.slice(0, 5).map((sched) => (
-                  <div
-                    key={sched.id}
-                    className="p-3 bg-bg/70 border border-line/80 rounded-xl flex items-center gap-3.5 hover:bg-white hover:border-ink-300 transition"
-                  >
-                    <div className="bg-yellow-100 border border-yellow-200 text-yellow-800 w-11 h-11 rounded-xl flex flex-col items-center justify-center font-bold font-heading shrink-0">
-                      <span className="text-sm leading-none">{format(parseISO(sched.date), 'dd')}</span>
-                      <span className="text-xs uppercase leading-none mt-0.5">{format(parseISO(sched.date), 'MMM')}</span>
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-ink-900 font-bold text-xs truncate">
-                        {sched.event_name || 'Event Booked'}
-                      </p>
-                      <p className="text-ink-500 text-xs mt-0.5 font-normal">
-                        {format(parseISO(sched.date), 'EEEE, dd MMMM yyyy')}
-                      </p>
-                    </div>
-                    <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold px-2 py-0.5 rounded-full shrink-0">
-                      Booked
-                    </span>
+        <Panel title="Jadwal Terdekat" action="Semua jadwal" onAction={() => go('schedule')} className="min-w-0">
+          {upcomingSchedules.length > 0 ? (
+            <ul className="divide-y divide-line -my-1 max-h-[320px] overflow-y-auto pr-1">
+              {upcomingSchedules.slice(0, 5).map((sched) => (
+                <li key={sched.id} className="py-3.5 flex items-center gap-4">
+                  <div className="w-12 shrink-0 text-center border border-line rounded-lg py-1.5">
+                    <p className="font-heading font-semibold text-lg leading-none text-ink-900 tabular-nums">{format(parseISO(sched.date), 'dd')}</p>
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-500 mt-1">{format(parseISO(sched.date), 'MMM')}</p>
                   </div>
-                ))
-              ) : (
-                <div className="py-8 text-center text-xs text-ink-500 font-medium">
-                  Belum ada jadwal mendatang terdaftar. Klik &quot;Semua Jadwal&quot; untuk menambahkan.
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold text-ink-900 truncate">{sched.event_name || 'Event Booked'}</p>
+                    <p className="text-xs text-ink-500 mt-0.5">{format(parseISO(sched.date), 'EEEE, dd MMMM yyyy')}</p>
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-700 shrink-0">
+                    <span className="size-1.5 rounded-full bg-success" />
+                    Booked
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="py-8 text-center text-sm text-ink-500">Belum ada jadwal mendatang. Buka &quot;Semua jadwal&quot; untuk menambahkan.</p>
+          )}
+        </Panel>
 
-        {/* Aktivitas Studio Terkini */}
-        <div className="bg-white border border-line rounded-2xl p-6 shadow-card flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between pb-3 border-b border-line mb-4">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-yellow-100 border border-yellow-200 flex items-center justify-center text-yellow-800">
-                  <FiActivity className="text-sm" />
-                </div>
-                <div>
-                  <h3 className="font-heading font-bold text-base text-ink-900">
-                    Aktivitas
-                  </h3>
-                </div>
-              </div>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                <span>Live Feed</span>
+        <Panel title="Perlu Perhatian" className="min-w-0">
+          {attention.length === 0 ? (
+            <div className="py-8 flex flex-col items-center text-center gap-2">
+              <span className="size-11 rounded-full border border-line text-success flex items-center justify-center">
+                <FiCheckCircle size={20} />
               </span>
+              <p className="text-sm font-semibold text-ink-900">Semua beres</p>
+              <p className="text-xs text-ink-500">Tidak ada acara dekat, tagihan telat, atau laporan yang menunggu.</p>
             </div>
-
-            <div className="space-y-2.5 max-h-[300px] overflow-y-auto pr-1">
-              <div className="p-3 bg-bg/70 border border-line/80 rounded-xl flex items-start gap-3 hover:bg-white hover:border-ink-300 transition">
-                <div className="w-8 h-8 rounded-lg bg-yellow-100 text-yellow-800 flex items-center justify-center shrink-0 mt-0.5">
-                  <FiVolume2 className="text-sm" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs font-semibold text-ink-900 leading-snug">
-                    Nomor A-14 dipanggil di panggung photobooth
-                  </p>
-                  <span className="text-xs text-ink-500 tabular-nums mt-0.5 block">2 menit lalu</span>
-                </div>
-              </div>
-
-              <div className="p-3 bg-bg/70 border border-line/80 rounded-xl flex items-start gap-3 hover:bg-white hover:border-ink-300 transition">
-                <div className="w-8 h-8 rounded-lg bg-yellow-100 text-yellow-800 flex items-center justify-center shrink-0 mt-0.5">
-                  <FiFileText className="text-sm" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs font-semibold text-ink-900 leading-snug">
-                    Invoice INV-202610-009 diterbitkan untuk PT BCA Finance
-                  </p>
-                  <span className="text-xs text-ink-500 tabular-nums mt-0.5 block">15 menit lalu</span>
-                </div>
-              </div>
-
-              <div className="p-3 bg-bg/70 border border-line/80 rounded-xl flex items-start gap-3 hover:bg-white hover:border-ink-300 transition">
-                <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
-                  <FiCheckCircle className="text-sm" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs font-semibold text-ink-900 leading-snug">
-                    Pelunasan tagihan Rp 2.500.000 terverifikasi (LUNAS)
-                  </p>
-                  <span className="text-xs text-ink-500 tabular-nums mt-0.5 block">42 menit lalu</span>
-                </div>
-              </div>
-
-              <div className="p-3 bg-bg/70 border border-line/80 rounded-xl flex items-start gap-3 hover:bg-white hover:border-ink-300 transition">
-                <div className="w-8 h-8 rounded-lg bg-yellow-100 text-yellow-800 flex items-center justify-center shrink-0 mt-0.5">
-                  <FiUsers className="text-sm" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs font-semibold text-ink-900 leading-snug">
-                    12 Tamu baru mendaftar antrian via Kios QR panggung
-                  </p>
-                  <span className="text-xs text-ink-500 tabular-nums mt-0.5 block">1 jam lalu</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+          ) : (
+            <ul className="divide-y divide-line -my-1 max-h-[320px] overflow-y-auto pr-1">
+              {attention.map(({ key, title, meta, tab, danger }) => (
+                <li key={key}>
+                  <button
+                    type="button"
+                    onClick={() => go(tab)}
+                    className="w-full py-3.5 flex items-center gap-3.5 text-left hover:bg-bg/60 transition-colors cursor-pointer min-h-14"
+                  >
+                    <span className={`size-2 rounded-full shrink-0 ${danger ? 'bg-danger' : 'bg-yellow-500'}`} aria-hidden="true" />
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-sm font-semibold text-ink-900 truncate">{title}</span>
+                      <span className={`block text-xs mt-0.5 tabular-nums ${danger ? 'text-danger font-semibold' : 'text-ink-500'}`}>{meta}</span>
+                    </span>
+                    <FiChevronRight className="text-ink-300 shrink-0" aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
       </div>
     </div>
   );

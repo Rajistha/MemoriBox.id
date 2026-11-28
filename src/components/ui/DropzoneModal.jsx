@@ -8,6 +8,9 @@ import Button from './Button';
 export function DropzoneModal({
   title = 'Unggah Gambar',
   description = 'Format JPG, PNG, atau WebP. Gambar akan otomatis dioptimasi ke WebP.',
+  // compress=false: gambar diunggah apa adanya (resolusi dan format asli), dengan batas ukuran maxSizeMb.
+  compress = true,
+  maxSizeMb = 20,
   onUpload,
   onClose,
 }) {
@@ -28,17 +31,25 @@ export function DropzoneModal({
 
     try {
       const originalSize = rawFile.size;
-      const compressed = await compressImage(rawFile);
+      if (!compress && originalSize > maxSizeMb * 1024 * 1024) {
+        setError(`Ukuran gambar maksimal ${maxSizeMb} MB`);
+        return;
+      }
+      const compressed = compress ? await compressImage(rawFile) : rawFile;
       const compressedSize = compressed.size;
 
       const saving = Math.max(0, Math.round(((originalSize - compressedSize) / originalSize) * 100));
 
       setFile(compressed);
-      setStats({
-        originalKb: Math.round(originalSize / 1024),
-        compressedKb: Math.round(compressedSize / 1024),
-        savingPercent: saving,
-      });
+      setStats(
+        compress
+          ? {
+              originalKb: Math.round(originalSize / 1024),
+              compressedKb: Math.round(compressedSize / 1024),
+              savingPercent: saving,
+            }
+          : null
+      );
 
       const reader = new FileReader();
       reader.onload = (e) => setPreview(e.target.result);
@@ -119,7 +130,7 @@ export function DropzoneModal({
               className="max-h-48 rounded-xl object-contain shadow-sm border border-line"
             />
             {stats && (
-              <div className="flex items-center gap-2 text-xs font-medium text-ink-700 bg-white px-3 py-1.5 rounded-full border border-line shadow-xs">
+              <div className="flex items-center gap-2 text-xs font-medium text-ink-700 bg-white px-3 py-1.5 rounded-xs border border-line shadow-xs">
                 <span>{stats.originalKb} KB → {stats.compressedKb} KB</span>
                 <span className="text-success font-bold">({stats.savingPercent}% lebih hemat)</span>
               </div>
@@ -133,7 +144,9 @@ export function DropzoneModal({
             </div>
             <div>
               <p className="text-sm font-bold text-ink-900">Seret gambar ke sini atau klik untuk memilih</p>
-              <p className="text-xs text-ink-500 mt-0.5">Maksimal 1920px (otomatis diskalakan)</p>
+              <p className="text-xs text-ink-500 mt-0.5">
+                {compress ? 'Maksimal 1920px (otomatis diskalakan)' : `Resolusi asli dipertahankan, maksimal ${maxSizeMb} MB`}
+              </p>
             </div>
           </div>
         )}

@@ -7,11 +7,9 @@ import GalleryCarousel from '@/components/landing/GalleryCarousel';
 import PricePackages from '@/components/landing/PricePackages';
 import BookingCalendarSection from '@/components/landing/BookingCalendarSection';
 import OfflineLocations from '@/components/landing/OfflineLocations';
-import FindUs from '@/components/landing/FindUs';
 import ClientMarquee from '@/components/landing/ClientMarquee';
 import ReviewSlider from '@/components/landing/ReviewSlider';
 import FaqSection from '@/components/landing/FaqSection';
-import ContactSection from '@/components/landing/ContactSection';
 import { getLandingData } from '@/lib/publicData';
 
 // Incremental Static Regeneration (ISR): data publik disegarkan tiap 5 menit.
@@ -59,16 +57,14 @@ export default async function MainPage() {
         eyebrow="Photobooth & Photobox"
         area={profile.area}
       />
-      <ClientMarquee logos={logos} />
-      <FindUs profile={profile} />
       <OfflineLocations locations={offline} />
-      <BookingCalendarSection />
-      <PricePackages packages={packages} />
-      <Services services={profile.services} />
       <GalleryCarousel gallery={gallery} />
+      <ClientMarquee logos={logos} />
+      <PricePackages packages={packages} />
+      <BookingCalendarSection />
+      <Services services={profile.services} />
       <ReviewSlider reviews={reviews} />
       <FaqSection faqs={profile.faqs} />
-      <ContactSection />
     </SiteShell>
   );
 }

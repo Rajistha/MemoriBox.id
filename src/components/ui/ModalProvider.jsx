@@ -400,7 +400,7 @@ function ModalShell({ children, size = 'md', index = 0, closing = false, onDismi
       <div
         ref={backdropRef}
         onClick={nonDismissible || closing ? undefined : onDismiss}
-        className={`fixed inset-0 bg-[#1C1700]/50 backdrop-blur-[4px] ${closing ? 'anim-fade-out' : 'anim-fade-in'}`}
+        className={`fixed inset-0 bg-ink-900/50 backdrop-blur-[4px] ${closing ? 'anim-fade-out' : 'anim-fade-in'}`}
       />
 
       {/* Modal / Bottom Sheet Container */}
@@ -484,7 +484,7 @@ function ConfirmDialog({
           className={`px-5 py-2.5 rounded-xl text-sm font-bold shadow-sm active:scale-95 transition ${
             isDanger
               ? 'bg-danger text-white hover:bg-red-700'
-              : 'bg-yellow-500 text-ink-900 hover:bg-yellow-600'
+              : 'bg-yellow-500 text-ink-900 hover:bg-yellow-400 active:bg-yellow-600'
           }`}
         >
           {confirmText}
@@ -542,7 +542,7 @@ function NoticeDialog({
         <button
           type="button"
           onClick={() => onClose(true)}
-          className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-yellow-500 text-ink-900 text-sm font-bold hover:bg-yellow-600 active:scale-95 transition"
+          className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-yellow-500 text-ink-900 text-sm font-bold hover:bg-yellow-400 active:bg-yellow-600 active:scale-95 transition"
         >
           {okText}
         </button>
@@ -616,7 +616,7 @@ function PromptDialog({
         </button>
         <button
           type="submit"
-          className="px-5 py-2.5 rounded-xl bg-yellow-500 text-ink-900 text-sm font-bold hover:bg-yellow-600 active:scale-95 transition"
+          className="px-5 py-2.5 rounded-xl bg-yellow-500 text-ink-900 text-sm font-bold hover:bg-yellow-400 active:bg-yellow-600 active:scale-95 transition"
         >
           {confirmText}
         </button>

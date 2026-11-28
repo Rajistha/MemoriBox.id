@@ -1,28 +1,23 @@
 import React from 'react';
 import Link from 'next/link';
-import { FiArrowRight, FiCalendar } from 'react-icons/fi';
-import SectionHeader from './SectionHeader';
+import { FiArrowRight } from 'react-icons/fi';
 
-/** Ajakan cek jadwal di beranda; kalender lengkap ada di halaman /jadwal. */
+/** Ajakan cek jadwal di beranda berupa pita kuning; kalender lengkap ada di halaman /jadwal. */
 export function BookingCalendarSection() {
   return (
-    <section id="jadwal" className="py-16 md:py-24 border-t border-line">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6">
-        <SectionHeader
-          eyebrow="Ketersediaan"
-          title="Cek tanggal acara Anda."
-        />
-
-        <div className="mt-8">
-          <div className="flex justify-center">
-            <Link
-              href="/jadwal"
-              className="inline-flex items-center gap-2 h-12 px-7 rounded-full bg-yellow-500 text-ink-900 font-bold text-sm hover:bg-yellow-600 transition-colors"
-            >
-              <FiCalendar /> Buka kalender lengkap <FiArrowRight />
-            </Link>
-          </div>
-        </div>
+    <section id="jadwal" className="bg-yellow-500 text-ink-900">
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-14 md:py-16 text-center">
+        <span className="inline-block rotate-2 bg-ink-900 text-yellow-500 text-xs font-bold uppercase tracking-[0.14em] px-3 py-1.5 rounded-xs">
+          Ketersediaan
+        </span>
+        <h2 className="mt-5 font-heading font-bold text-3xl sm:text-5xl tracking-tight leading-[1.05] text-balance">Cek tanggal acara Anda.</h2>
+        <p className="mt-4 text-ink-900/80 leading-relaxed">Lihat tanggal yang masih tersedia sebelum memesan.</p>
+        <Link
+          href="/jadwal"
+          className="mt-8 inline-flex items-center justify-center gap-2 h-12 px-7 rounded-sm bg-ink-900 text-white font-bold text-sm hover:bg-ink-700 btn-fx"
+        >
+          Buka kalender lengkap <FiArrowRight aria-hidden="true" />
+        </Link>
       </div>
     </section>
   );
