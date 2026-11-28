@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { isAliasHostname, isLegacyHost, legacyRedirectUrl, ROOT_DOMAIN, SUBDOMAIN_LABEL } from '@/lib/domains';
+import { isAliasHostname, isLegacyHost, legacyRedirectUrl, siteUrl, ROOT_DOMAIN, SUBDOMAIN_LABEL } from '@/lib/domains';
 import { updateSession } from '@/lib/supabase/proxy';
 
 // Ranah internal (folder sites/<nama>). Label subdomainnya ada di SUBDOMAIN_LABEL (bio-link memakai subdomain 'bio').
@@ -20,6 +20,14 @@ export async function proxy(request) {
   if (isLegacyHost(host)) {
     const moved = legacyRedirectUrl(path, request.nextUrl.search);
     if (moved) return NextResponse.redirect(moved, 308);
+  }
+
+  // Di domain utama, alamat admin ("memoribox.id/admin", "/spanel", "/login") dialihkan ke app.<domain> agar tidak berakhir 404.
+  // Hanya berlaku di mode subdomain sungguhan (bukan localhost, *.vercel.app, atau domain sementara yang memakai alias jalur).
+  if (host === ROOT_DOMAIN && !isAliasHostname(host)) {
+    const adminPrefix = ['/admin', '/spanel'].find((p) => path === p || path.startsWith(p + '/'));
+    if (adminPrefix) return NextResponse.redirect(`${siteUrl('app', path.slice(adminPrefix.length) || '/')}${request.nextUrl.search}`, 308);
+    if (path === '/login') return NextResponse.redirect(`${siteUrl('app', '/login')}${request.nextUrl.search}`, 308);
   }
 
   // Alamat lama link.<domain> dialihkan permanen ke bio.<domain>.
