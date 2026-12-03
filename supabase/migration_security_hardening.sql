@@ -27,7 +27,7 @@ begin
 end $$;
 
 -- 3. recalc_event_finance berstatus SECURITY DEFINER tanpa pemeriksaan login. Cabut dari anon/public.
---    Fungsi lain yang memanggilnya (crew_add_session, dst.) berjalan sebagai pemilik, jadi tidak terpengaruh.
+--    Fungsi lain yang emanggilnya (crew_add_session, dst.) berjalan sebagai pemilik, jadi tidak terpengaruh.
 revoke execute on function public.recalc_event_finance(bigint) from public, anon;
 grant execute on function public.recalc_event_finance(bigint) to authenticated;
 
