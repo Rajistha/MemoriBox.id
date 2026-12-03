@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import { FiSearch, FiPlus, FiTag, FiCopy, FiDownload, FiImage, FiFileText, FiEdit2, FiTrash2, FiEye } from 'react-icons/fi';
 import { formatRupiah, formatDate, todayYmd } from '@/lib/utils';
 import { photoboxApi, flag, PROMO_TYPES } from '@/lib/photobox';
+import { formatThousand } from '@/lib/invoiceUtils';
 import { useModal } from '@/components/ui/ModalProvider';
 import Badge from '@/components/ui/Badge';
 import CustomListbox from '@/components/ui/CustomListbox';
@@ -310,10 +311,10 @@ function VoucherForm({ promo, onDone, onCancel }) {
             />
             <Input
               label={type === PERCENT ? 'Besar potongan (%) *' : 'Besar potongan (Rp) *'}
-              value={value}
-              onChange={(e) => setValue(e.target.value.replace(/[^\d.]/g, ''))}
-              inputMode="decimal"
-              placeholder={type === PERCENT ? '10' : '5000'}
+              value={type === NOMINAL && /^\d+$/.test(value) ? formatThousand(value) : value}
+              onChange={(e) => setValue(type === NOMINAL ? e.target.value.replace(/\D/g, '') : e.target.value.replace(/[^\d.]/g, ''))}
+              inputMode={type === NOMINAL ? 'numeric' : 'decimal'}
+              placeholder={type === PERCENT ? '10' : '5.000'}
               disabled={isEdit}
             />
             <Input label={`Jumlah kode * (maks ${MAX_TOTAL})`} value={total} onChange={(e) => setTotal(e.target.value.replace(/\D/g, ''))} inputMode="numeric" placeholder="50" disabled={isEdit} />

@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import toast from 'react-hot-toast';
 import { FiSearch, FiPlus, FiMapPin, FiEdit2, FiPower, FiTrash2, FiChevronRight, FiDollarSign, FiPrinter, FiClock, FiCamera } from 'react-icons/fi';
 import { formatRupiah } from '@/lib/utils';
+import { formatThousand } from '@/lib/invoiceUtils';
 import { photoboxApi, flag, digitsOnly } from '@/lib/photobox';
 import { usePhotoboxList } from '@/lib/usePhotoboxList';
 import { useModal } from '@/components/ui/ModalProvider';
@@ -348,8 +349,8 @@ function BranchForm({ existing, onDone, onCancel }) {
         </div>
         <p className="mt-5 mb-3 pt-4 border-t border-line text-xs font-bold text-ink-500 uppercase tracking-wide">Harga &amp; durasi</p>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <Input label="Harga foto (Rp) *" value={photoPrice} onChange={(e) => setPhotoPrice(digitsOnly(e.target.value))} inputMode="numeric" placeholder="25000" />
-          <Input label="Harga cetak (Rp) *" value={printPrice} onChange={(e) => setPrintPrice(digitsOnly(e.target.value))} inputMode="numeric" placeholder="10000" />
+          <Input label="Harga foto (Rp) *" value={formatThousand(photoPrice)} onChange={(e) => setPhotoPrice(digitsOnly(e.target.value))} inputMode="numeric" placeholder="25.000" />
+          <Input label="Harga cetak (Rp) *" value={formatThousand(printPrice)} onChange={(e) => setPrintPrice(digitsOnly(e.target.value))} inputMode="numeric" placeholder="10.000" />
           <Input label="Durasi sesi (detik) *" value={duration} onChange={(e) => setDuration(digitsOnly(e.target.value))} inputMode="numeric" placeholder="300" />
           <Input label="Durasi shutter (detik) *" value={shutter} onChange={(e) => setShutter(digitsOnly(e.target.value))} inputMode="numeric" placeholder="5" />
         </div>
