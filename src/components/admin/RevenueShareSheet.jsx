@@ -4,7 +4,7 @@ import React, { memo } from 'react';
 import { MEMORIBOX_LOGO_BASE64 } from '@/assets/logoBase64';
 import { formatRupiah } from '@/lib/utils';
 import { formatDateIndo } from '@/lib/invoiceUtils';
-import { periodLabel } from '@/lib/revenueShare';
+import { reportPeriodText } from '@/lib/revenueShare';
 
 const Label = ({ children }) => (
   <span className="text-[9px] uppercase font-bold tracking-[0.14em] text-ink-500 block">{children}</span>
@@ -21,6 +21,8 @@ function RevenueShareSheetBase({ report, calc, company = {}, scale = 1, sheetRef
   const boothText = report.branches.length ? report.branches.map((b) => b.name).join(', ') : '-';
   const profit = report.basis === 'profit';
   const firstPartner = calc.partners[0];
+  const isEvent = report.mode === 'event';
+  const periodText = reportPeriodText(report);
 
   return (
     <div
@@ -58,7 +60,7 @@ function RevenueShareSheetBase({ report, calc, company = {}, scale = 1, sheetRef
           </div>
           <div className="text-right">
             <h2 className="text-[26px] font-black uppercase tracking-[0.12em] text-ink-900 leading-none">Bagi Hasil</h2>
-            <p className="text-[10px] uppercase tracking-[0.18em] text-ink-500 mt-1.5">Laporan Periode</p>
+            <p className="text-[10px] uppercase tracking-[0.18em] text-ink-500 mt-1.5">{isEvent ? 'Laporan Event' : 'Laporan Periode'}</p>
             <p className="font-mono text-sm font-bold text-ink-900 mt-2">{report.number || '-'}</p>
             {report.paidAt && (
               <p className="inline-block mt-2 border-2 border-ink-900 rounded-md px-2.5 py-1 text-[11px] font-black uppercase tracking-[0.16em] text-ink-900 bg-yellow-50">
@@ -71,8 +73,9 @@ function RevenueShareSheetBase({ report, calc, company = {}, scale = 1, sheetRef
         {/* STRIP META */}
         <div className="grid grid-cols-3 mt-6 border-y-2 border-ink-900 divide-x divide-line">
           <div className="py-2 pr-3">
-            <Label>Periode</Label>
-            <p className="text-xs font-semibold mt-0.5">{periodLabel(report.period)}</p>
+            <Label>{isEvent ? 'Event' : 'Periode'}</Label>
+            {isEvent && <p className="text-xs font-bold mt-0.5">{report.eventName || 'Nama event'}</p>}
+            <p className={`${isEvent ? 'text-[10.5px] text-ink-700' : 'text-xs font-semibold'} mt-0.5`}>{periodText}</p>
           </div>
           <div className="py-2 px-3">
             <Label>Tanggal Terbit</Label>
@@ -102,7 +105,7 @@ function RevenueShareSheetBase({ report, calc, company = {}, scale = 1, sheetRef
             <Label>Booth</Label>
             <h3 className="text-[15px] font-bold leading-snug mt-1">{boothText}</h3>
             <p className="text-[11px] text-ink-700 mt-1">
-              Total {report.trx} transaksi pada {periodLabel(report.period)}
+              Total {report.trx} transaksi {isEvent ? 'selama' : 'pada'} {periodText}
             </p>
           </div>
         </div>
@@ -211,7 +214,7 @@ function RevenueShareSheetBase({ report, calc, company = {}, scale = 1, sheetRef
         </div>
 
         <p className="text-[9px] text-ink-500 mt-10 pt-3 border-t border-line">
-          {report.number} · Laporan Bagi Hasil {periodLabel(report.period)} · Dibuat otomatis oleh sistem Memoribox
+          {report.number} · Laporan Bagi Hasil {isEvent && report.eventName ? `${report.eventName} · ` : ''}{periodText} · Dibuat otomatis oleh sistem Memoribox
         </p>
       </div>
     </div>

@@ -9,8 +9,8 @@ import { formatRupiah } from '@/lib/utils';
 import { fetchAllBranches, photoboxApi, mapLimit } from '@/lib/photobox';
 import { todayString, formatThousand, parseRawNumber } from '@/lib/invoiceUtils';
 import {
-  periodOptions, currentPeriod, periodLabel, generateReportNumber, computeShare, emptyPartner, emptyCost, newId,
-  loadReports, saveReports,
+  periodOptions, currentPeriod, generateReportNumber, computeShare, emptyPartner, emptyCost, newId,
+  loadReports, saveReports, eventDates, reportPeriodText, MAX_EVENT_DAYS,
 } from '@/lib/revenueShare';
 import { exportSheetToPdf, A4_WIDTH } from '@/lib/pdfExport';
 import usePanZoom from '@/lib/usePanZoom';
@@ -56,7 +56,11 @@ const emptyForm = (reports = []) => {
     id: null,
     number: generateReportNumber(period, reports),
     issueDate: todayString(),
+    mode: 'month',
     period,
+    eventName: '',
+    dateFrom: '',
+    dateTo: '',
     branches: [],
     partners: [emptyPartner()],
     basis: 'profit',
@@ -74,7 +78,11 @@ const reportToForm = (r) => ({
   id: r.id,
   number: r.number,
   issueDate: r.issueDate || todayString(),
-  period: r.period,
+  mode: r.mode === 'event' ? 'event' : 'month',
+  period: r.period || currentPeriod(),
+  eventName: r.eventName || '',
+  dateFrom: r.dateFrom || '',
+  dateTo: r.dateTo || '',
   branches: r.branches || [],
   partners: r.partners?.length ? r.partners : [emptyPartner()],
   basis: r.basis === 'gross' ? 'gross' : 'profit',
@@ -93,7 +101,11 @@ const formToReport = (form) => ({
   id: form.id,
   number: form.number,
   issueDate: form.issueDate,
+  mode: form.mode,
   period: form.period,
+  eventName: form.eventName,
+  dateFrom: form.dateFrom,
+  dateTo: form.dateTo,
   branches: form.branches,
   partners: form.partners,
   basis: form.basis,
@@ -289,6 +301,11 @@ export default function AdminRevenueShare() {
   const sheetRef = useRef(null);
 
   const branchKey = form.branches.map((b) => b.id).join(',');
+  const isEvent = form.mode === 'event';
+  const eventDays = useMemo(() => (isEvent ? eventDates(form.dateFrom, form.dateTo) : []), [isEvent, form.dateFrom, form.dateTo]);
+  const dayKey = eventDays.join(',');
+  // Kunci sumber pemasukan: bulan (mode bulanan) atau rentang tanggal (mode event).
+  const sourceKey = isEvent ? `event:${dayKey}` : form.period;
 
   // Muat laporan tersimpan, profil bisnis, dan daftar booth.
   useEffect(() => {
@@ -332,10 +349,10 @@ export default function AdminRevenueShare() {
 
   // Pemasukan otomatis dari API photobox: jumlahkan dashboard bulanan tiap booth terpilih.
   useEffect(() => {
-    const key = `${branchKey}|${form.period}`;
+    const key = `${branchKey}|${sourceKey}`;
     if (loading) return undefined;
     if (lockedRef.current === key) return undefined;
-    if (!branchKey) {
+    if (!branchKey || (isEvent && !dayKey)) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setForm((f) => (f.income || f.trx ? { ...f, income: '', trx: 0 } : f));
       setIncomeState('idle');
@@ -344,8 +361,14 @@ export default function AdminRevenueShare() {
     let cancelled = false;
     setIncomeState('loading');
     const [year, month] = form.period.split('-').map(Number);
-    mapLimit(branchKey.split(','), 4, async (id) => {
-      const o = await photoboxApi('dashboards', { query: { month, year, branchInformationId: id } });
+    // Mode event: jumlahkan ringkasan harian (cabang x tanggal). Mode bulanan: satu dashboard per cabang.
+    const jobs = isEvent
+      ? branchKey.split(',').flatMap((id) => dayKey.split(',').map((date) => ({ id, date })))
+      : branchKey.split(',').map((id) => ({ id }));
+    mapLimit(jobs, 4, async ({ id, date }) => {
+      const o = date
+        ? await photoboxApi('transactions/overview', { query: { date, branchInformationId: id } })
+        : await photoboxApi('dashboards', { query: { month, year, branchInformationId: id } });
       return { income: Number(o?.totalIncome) || 0, trx: Number(o?.totalTransaction) || 0 };
     })
       .then((rows) => {
@@ -361,9 +384,23 @@ export default function AdminRevenueShare() {
     return () => {
       cancelled = true;
     };
-  }, [branchKey, form.period, refreshKey, loading]);
+  }, [branchKey, form.period, sourceKey, isEvent, dayKey, refreshKey, loading]);
 
   const patch = (changes) => setForm((f) => ({ ...f, ...changes }));
+  // Ganti mode bulanan/event; laporan baru mendapat nomor baru sesuai mode. Pemasukan dimuat ulang otomatis.
+  const switchMode = (mode) =>
+    setForm((f) => {
+      if (f.mode === mode) return f;
+      const number = f.id ? f.number : generateReportNumber(mode === 'event' ? f.dateFrom.replace(/-/g, '') || todayString() : f.period, reports, mode);
+      return { ...f, mode, number, income: '', trx: 0 };
+    });
+  const changeDateFrom = (d) =>
+    setForm((f) => {
+      if (!d) return f;
+      const dateTo = !f.dateTo || f.dateTo < d ? d : f.dateTo;
+      const number = f.id ? f.number : generateReportNumber(d, reports, 'event');
+      return { ...f, dateFrom: d, dateTo, number };
+    });
   const updatePartner = (id, changes) =>
     setForm((f) => ({ ...f, partners: f.partners.map((p) => (p.id === id ? { ...p, ...changes } : p)) }));
   const updateCost = (id, changes) =>
@@ -394,9 +431,14 @@ export default function AdminRevenueShare() {
         } catch {
           partnerTotal = 0;
         }
-        return { ...r, partnerTotal, partnerNames: (r.partners || []).map((x) => x.name).filter(Boolean).join(', ') };
+        return {
+          ...r,
+          partnerTotal,
+          partnerNames: (r.partners || []).map((x) => x.name).filter(Boolean).join(', '),
+          periodText: r.mode === 'event' && r.eventName ? `${r.eventName} · ${reportPeriodText(r)}` : reportPeriodText(r),
+        };
       })
-      .filter((r) => !q || `${r.number} ${r.partnerNames} ${periodLabel(r.period)}`.toLowerCase().includes(q));
+      .filter((r) => !q || `${r.number} ${r.partnerNames} ${r.periodText}`.toLowerCase().includes(q));
   }, [reports, searchHistory]);
 
   const switchReport = async (value) => {
@@ -420,7 +462,9 @@ export default function AdminRevenueShare() {
       const r = reports.find((x) => x.id === value);
       if (!r) return false;
       next = reportToForm(r);
-      lockedRef.current = `${next.branches.map((b) => b.id).join(',')}|${next.period}`;
+      lockedRef.current = `${next.branches.map((b) => b.id).join(',')}|${
+        next.mode === 'event' ? `event:${eventDates(next.dateFrom, next.dateTo).join(',')}` : next.period
+      }`;
     }
     setBaseline(JSON.stringify(next));
     setIncomeState('idle');
@@ -437,6 +481,11 @@ export default function AdminRevenueShare() {
   };
 
   const validate = () => {
+    if (isEvent) {
+      if (!form.eventName.trim()) return 'Isi nama event terlebih dahulu.';
+      if (!form.dateFrom || !form.dateTo) return 'Pilih tanggal mulai dan selesai event.';
+      if (!eventDays.length) return `Rentang tanggal event tidak valid (maksimal ${MAX_EVENT_DAYS} hari).`;
+    }
     if (!form.partners.some((p) => p.name.trim())) return 'Isi nama mitra terlebih dahulu.';
     if (calc.overAllocated) return 'Total persen mitra melebihi 100%.';
     if (!calc.income) return 'Pemasukan masih kosong. Pilih booth atau isi pemasukan secara manual.';
@@ -455,7 +504,7 @@ export default function AdminRevenueShare() {
       await saveReports(next);
       setReports(next);
       const nextForm = { ...form, id };
-      lockedRef.current = `${branchKey}|${form.period}`;
+      lockedRef.current = `${branchKey}|${sourceKey}`;
       setBaseline(JSON.stringify(nextForm));
       setForm(nextForm);
       toast.success('Laporan tersimpan');
@@ -533,7 +582,7 @@ export default function AdminRevenueShare() {
   const summary = (
     <Section>
       <p className="text-xs text-ink-500">
-        Bayar ke mitra · {periodLabel(form.period)}
+        Bayar ke mitra · {isEvent ? form.eventName || 'Event' : reportPeriodText(form)}
         {form.paidAt && <Badge variant="success" size="sm" className="ml-2">Lunas</Badge>}
       </p>
       <p className="font-heading font-black text-3xl text-ink-900 mt-1 wrap-break-word">{formatRupiah(calc.partnerTotal)}</p>
@@ -615,7 +664,7 @@ export default function AdminRevenueShare() {
                     </span>
                   ),
                 },
-                { key: 'period', header: 'Periode', render: (r) => periodLabel(r.period) },
+                { key: 'period', header: 'Periode / Event', render: (r) => r.periodText },
                 { key: 'partners', header: 'Mitra', render: (r) => <span className="text-ink-700">{r.partnerNames || '-'}</span> },
                 { key: 'total', header: 'Dibayar ke mitra', className: 'text-right', render: (r) => <span className="tabular-nums font-bold text-yellow-800">{formatRupiah(r.partnerTotal)}</span> },
               ]}
@@ -632,7 +681,7 @@ export default function AdminRevenueShare() {
                       <span className="tabular-nums font-bold text-ink-900">{r.number}</span>
                       {r.paidAt && <Badge variant="success" size="sm">Lunas</Badge>}
                     </span>
-                    <span className="block text-xs text-ink-500 mt-0.5">{periodLabel(r.period)}{r.partnerNames ? ` • ${r.partnerNames}` : ''}</span>
+                    <span className="block text-xs text-ink-500 mt-0.5">{r.periodText}{r.partnerNames ? ` • ${r.partnerNames}` : ''}</span>
                     <span className="block tabular-nums font-bold text-yellow-800 mt-2">{formatRupiah(r.partnerTotal)}</span>
                   </button>
                   <div className="flex items-center justify-end gap-1 mt-2 pt-2 border-t border-line">
@@ -686,10 +735,38 @@ export default function AdminRevenueShare() {
                 {branchError && <p className="text-xs text-danger mt-1.5">{branchError} Pemasukan bisa diisi manual.</p>}
               </div>
               <div>
-                <Label>Periode</Label>
-                <CustomListbox options={PERIODS} value={form.period} onChange={(period) => patch({ period })} />
+                <Label>Jenis laporan</Label>
+                <div className="flex items-center gap-1 bg-yellow-50 border border-line p-1 rounded-xl w-fit max-w-full overflow-x-auto" role="radiogroup" aria-label="Jenis laporan">
+                  <SegButton active={!isEvent} onClick={() => switchMode('month')}>Bulanan</SegButton>
+                  <SegButton active={isEvent} onClick={() => switchMode('event')}>Event</SegButton>
+                </div>
+                {!isEvent && (
+                  <div className="mt-3">
+                    <Label>Periode</Label>
+                    <CustomListbox options={PERIODS} value={form.period} onChange={(period) => patch({ period })} />
+                  </div>
+                )}
               </div>
             </div>
+            {isEvent && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4">
+                <Field label="Nama event" value={form.eventName} onChange={(e) => patch({ eventName: e.target.value })} placeholder="mis. Pernikahan Rani & Dimas" />
+                <DateInput label="Tanggal mulai" value={form.dateFrom} onChange={changeDateFrom} />
+                <DateInput
+                  label="Tanggal selesai"
+                  value={form.dateTo}
+                  onChange={(d) => d && patch({ dateTo: d })}
+                  min={form.dateFrom || undefined}
+                  helper={
+                    form.dateFrom && form.dateTo && !eventDays.length
+                      ? `Maksimal ${MAX_EVENT_DAYS} hari.`
+                      : eventDays.length
+                        ? `${eventDays.length} hari`
+                        : undefined
+                  }
+                />
+              </div>
+            )}
           </Block>
 
           <Block title="Mitra dapat berapa persen?">

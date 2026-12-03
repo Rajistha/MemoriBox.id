@@ -31,14 +31,46 @@ export const periodOptions = (count = 24) => {
 
 export const currentPeriod = () => periodOptions(1)[0].value;
 
-/** Nomor laporan: BH-YYYYMM-NNN, urut per periode. */
-export const generateReportNumber = (period, reports = []) => {
-  const key = String(period).replace('-', '');
+/** Batas jumlah hari satu laporan event (membatasi jumlah panggilan API harian). */
+export const MAX_EVENT_DAYS = 31;
+
+/** Daftar tanggal 'YYYY-MM-DD' dari `from` sampai `to` (inklusif). Kosong bila tidak valid atau melebihi batas. */
+export const eventDates = (from, to) => {
+  const parse = (s) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ''));
+    return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+  };
+  const a = parse(from);
+  const b = parse(to);
+  if (!a || !b || b < a) return [];
+  const out = [];
+  for (let d = new Date(a); d <= b && out.length <= MAX_EVENT_DAYS; d.setDate(d.getDate() + 1)) {
+    out.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+  }
+  return out.length > MAX_EVENT_DAYS ? [] : out;
+};
+
+const shortDate = (s) => {
+  const [y, m, d] = String(s || '').split('-').map(Number);
+  return y && m && d ? `${d} ${MONTH_NAMES[m - 1]} ${y}` : '-';
+};
+
+/** Teks periode laporan: 'November 2026' (bulanan) atau '1 Desember 2026 - 3 Desember 2026' (event). */
+export const reportPeriodText = (r) => {
+  if (r?.mode !== 'event') return periodLabel(r?.period);
+  if (!r.dateFrom) return '-';
+  return r.dateTo && r.dateTo !== r.dateFrom ? `${shortDate(r.dateFrom)} - ${shortDate(r.dateTo)}` : shortDate(r.dateFrom);
+};
+
+/** Nomor laporan: BH-YYYYMM-NNN (bulanan) atau BH-EVT-YYYYMMDD-NNN (event), urut per kunci. */
+export const generateReportNumber = (period, reports = [], mode = 'month') => {
+  const key = String(period).replace(/-/g, '');
+  const prefix = mode === 'event' ? `BH-EVT-${key}-` : `BH-${key}-`;
   const used = reports
     .map((r) => String(r.number || ''))
-    .filter((n) => n.startsWith(`BH-${key}-`))
-    .map((n) => Number(n.split('-')[2]) || 0);
-  return `BH-${key}-${String((used.length ? Math.max(...used) : 0) + 1).padStart(3, '0')}`;
+    .filter((n) => n.startsWith(prefix))
+    .map((n) => Number(n.slice(prefix.length)) || 0);
+  return `${prefix}${String((used.length ? Math.max(...used) : 0) + 1).padStart(3, '0')}`;
 };
 
 const num = (v) => Math.max(0, Number(v) || 0);
