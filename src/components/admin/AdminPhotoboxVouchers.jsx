@@ -6,6 +6,8 @@ import { FiSearch, FiPlus, FiTag, FiCopy, FiDownload, FiImage, FiFileText, FiEdi
 import { formatRupiah, formatDate, todayYmd } from '@/lib/utils';
 import { photoboxApi, flag, PROMO_TYPES } from '@/lib/photobox';
 import { formatThousand } from '@/lib/invoiceUtils';
+import { POPUP_AUDIENCE, DEFAULT_PROMO_BODY, upsertVoucherPopup, removeVoucherPopup } from '@/lib/landingPopups';
+import { readPopupItems, writePopupItems } from '@/lib/popupStore';
 import { useModal } from '@/components/ui/ModalProvider';
 import Badge from '@/components/ui/Badge';
 import CustomListbox from '@/components/ui/CustomListbox';
@@ -246,6 +248,55 @@ function VoucherForm({ promo, onDone, onCancel }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
+  // Popup promo di landing (disimpan di Supabase, dikaitkan ke id voucher).
+  const [popup, setPopup] = useState({ on: false, title: '', body: '', buttonText: '', audience: 'all', code: '' });
+  const [popupLoading, setPopupLoading] = useState(isEdit);
+  const [popupExisting, setPopupExisting] = useState(false);
+  const setPop = (patch) => setPopup((p) => ({ ...p, ...patch }));
+
+  useEffect(() => {
+    if (!isEdit) return undefined;
+    let cancelled = false;
+    readPopupItems()
+      .then((items) => {
+        const found = items.find((p) => p.voucherId === String(promo.id));
+        if (cancelled || !found) return;
+        setPopupExisting(true);
+        setPopup({ on: found.enabled, title: found.title, body: found.body, buttonText: found.buttonText, audience: found.audience, code: found.code });
+      })
+      .catch(() => toast.error('Pengaturan popup gagal dimuat. Mengubahnya akan menimpa pengaturan lama.'))
+      .finally(() => !cancelled && setPopupLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [isEdit, promo]);
+
+  // Menyimpan pengaturan popup setelah voucher berhasil disimpan; gagalnya popup tidak membatalkan voucher.
+  const syncPopup = async (voucherId, v) => {
+    if (!popup.on && !popupExisting) return;
+    try {
+      const items = await readPopupItems();
+      const numValue = Number(v.value);
+      const entry = {
+        id: `voucher_${voucherId}`,
+        voucherId: String(voucherId),
+        enabled: popup.on,
+        startDate: '',
+        endDate: v.expiry || '',
+        audience: popup.audience,
+        title: popup.title.trim() || v.name,
+        body: popup.body.trim(),
+        discountText: v.type === PERCENT ? `Diskon ${numValue}%` : `Potongan ${formatRupiah(numValue)}`,
+        code: popup.code.trim().toUpperCase() || v.prefix,
+        buttonText: popup.buttonText.trim(),
+        updatedAt: new Date().toISOString(),
+      };
+      await writePopupItems(upsertVoucherPopup(items, entry));
+    } catch (err) {
+      toast.error(`Voucher tersimpan, tetapi popup gagal disimpan: ${err?.message || 'galat'}`);
+    }
+  };
+
   const submit = async (e) => {
     e.preventDefault();
     const cleanName = name.trim();
@@ -259,6 +310,7 @@ function VoucherForm({ promo, onDone, onCancel }) {
       setBusy(true);
       try {
         await photoboxApi(`promo-codes/${promo.id}`, { method: 'PATCH', body: { name: cleanName, expiredDate, isUseExpiredDate: useExpiry } });
+        await syncPopup(promo.id, { name: cleanName, type, value, prefix, expiry: useExpiry ? expiry : '' });
         onDone(promo, true);
       } catch (err) {
         setError(err?.message || 'Gagal menyimpan voucher.');
@@ -283,6 +335,7 @@ function VoucherForm({ promo, onDone, onCancel }) {
         method: 'POST',
         body: { name: cleanName, type, value: String(numValue), total: numTotal, prefix: cleanPrefix, expiredDate, isUseExpiredDate: useExpiry },
       });
+      await syncPopup(created.id, { name: cleanName, type, value: String(numValue), prefix: cleanPrefix, expiry: useExpiry ? expiry : '' });
       onDone(created, false);
     } catch (err) {
       setError(err?.message || 'Gagal membuat voucher.');
@@ -333,6 +386,47 @@ function VoucherForm({ promo, onDone, onCancel }) {
               </div>
             )}
           </div>
+        </div>
+      </Section>
+
+      <Section title="Popup promo" description="Tampilkan voucher ini sebagai popup di landing page memoribox.id. Masa tayang mengikuti masa berlaku voucher.">
+        <div className="space-y-4">
+          <label className="flex items-center gap-3 min-h-10 cursor-pointer select-none">
+            <input type="checkbox" checked={popup.on} disabled={popupLoading} onChange={(e) => setPop({ on: e.target.checked })} className="size-5 accent-yellow-500" />
+            <span className="text-sm font-medium text-ink-900">Tampilkan sebagai popup dari bawah layar</span>
+          </label>
+
+          {popup.on && (
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-4 min-w-0">
+                <Input label="Judul popup" value={popup.title} onChange={(e) => setPop({ title: e.target.value })} placeholder={name || 'Promo Akhir Tahun'} maxLength={80} />
+                <label className="block">
+                  <span className="block text-xs font-bold text-ink-700 tracking-wide mb-1.5">Isi singkat</span>
+                  <textarea rows={3} value={popup.body} onChange={(e) => setPop({ body: e.target.value })} placeholder="Pakai kode promo ini sebelum periodenya berakhir." maxLength={200} className="w-full rounded-lg border border-ink-300 bg-white px-3 py-2 text-sm text-ink-900 placeholder:text-ink-500 focus:outline-none focus:border-yellow-500" />
+                </label>
+                <Input label="Kode yang ditampilkan" value={popup.code} onChange={(e) => setPop({ code: e.target.value.toUpperCase() })} placeholder={prefix || 'PREFIX'} maxLength={20} helper="Kode ini yang disalin pengunjung. Kosong = prefix voucher." />
+                <div className="grid grid-cols-2 gap-4">
+                  <Input label="Teks tombol" value={popup.buttonText} onChange={(e) => setPop({ buttonText: e.target.value })} placeholder="Pakai promo" maxLength={30} />
+                  <CustomListbox label="Ditampilkan untuk" options={POPUP_AUDIENCE} value={popup.audience} onChange={(v) => setPop({ audience: v })} />
+                </div>
+              </div>
+
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-ink-700 tracking-wide mb-1.5">Pratinjau</p>
+                <div className="rounded-2xl border border-line bg-white shadow-card p-5">
+                  <p className="text-xs font-bold uppercase tracking-[0.18em] text-yellow-800">Promo</p>
+                  <p className="mt-1 font-heading font-bold text-lg text-ink-900 wrap-break-word">{popup.title.trim() || name || 'Judul popup'}</p>
+                  <p className="mt-3 font-heading font-bold text-2xl text-ink-900">
+                    {type === PERCENT ? `Diskon ${Number(value) || 0}%` : `Potongan ${formatRupiah(Number(value) || 0)}`}
+                  </p>
+                  <p className="mt-2 text-sm text-ink-700 wrap-break-word">{popup.body.trim() || DEFAULT_PROMO_BODY}</p>
+                  {useExpiry && expiry && <p className="mt-2 text-xs text-ink-500">Promo berlaku sampai {formatDate(expiry, { shortMonth: true })}</p>}
+                  <div className="mt-3 rounded-lg border border-line bg-bg px-3 min-h-10 flex items-center font-bold text-ink-900 break-all">{popup.code.trim() || prefix || 'KODE'}</div>
+                  <div className="mt-2 rounded-lg bg-yellow-500 text-ink-900 font-bold text-sm min-h-11 flex items-center justify-center">{popup.buttonText.trim() || 'Pakai promo'}</div>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </Section>
     </form>
@@ -388,6 +482,10 @@ export default function AdminPhotoboxVouchers() {
     if (!ok) return;
     try {
       await photoboxApi(`promo-codes/${promo.id}`, { method: 'DELETE' });
+      // Popup milik voucher ini ikut dibersihkan; bila gagal, voucher tetap terhapus (popup bisa dihapus dari menu Popup).
+      readPopupItems()
+        .then((items) => (items.some((p) => p.voucherId === String(promo.id)) ? writePopupItems(removeVoucherPopup(items, promo.id)) : undefined))
+        .catch(() => {});
       toast.success('Voucher dihapus');
       reload();
     } catch (err) {

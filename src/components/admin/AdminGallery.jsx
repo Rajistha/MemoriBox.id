@@ -6,6 +6,8 @@ import { supabase } from '@/lib/supabase';
 import toast from 'react-hot-toast';
 import { FiTrash2, FiUpload, FiImage, FiPlus, FiEdit2 } from 'react-icons/fi';
 import compressImage from '@/lib/compressImage';
+import { readOfflineNames } from '@/lib/offlineStore';
+import { readFlyerBranches, setFlyerBranch } from '@/lib/popupStore';
 import ErrorState from '@/components/ui/ErrorState';
 import CustomListbox from '@/components/ui/CustomListbox';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -13,11 +15,12 @@ import { useModal } from '@/components/ui/ModalProvider';
 import { PageHeader, Btn, Field, IconButton, EmptyBlock, ModalForm, FormGroup } from '@/components/admin/PhotoboxUi';
 
 const MAX_INPUT_BYTES = 20 * 1024 * 1024; // 20MB limit
-const CATEGORIES = ['Semua', 'Event', 'Wedding', 'Corporate', 'Birthday', 'Graduation'];
+const CATEGORIES = ['Semua', 'Event', 'Wedding', 'Corporate', 'Birthday', 'Graduation', 'Flyer'];
+const NO_BRANCH = { value: '', label: 'Info umum (tanpa cabang)' };
 const CATEGORY_OPTIONS = CATEGORIES.filter((c) => c !== 'Semua').map((c) => ({ value: c, label: c }));
 
 /** Form (isi modal) tambah foto baru (dengan unggah + kompres WebP) atau ubah data foto yang sudah ada. */
-function PhotoForm({ image, onCancel, onSaved }) {
+function PhotoForm({ image, notes = {}, onCancel, onSaved }) {
   const isEdit = !!image;
   const fileInputRef = useRef(null);
   const [file, setFile] = useState(null);
@@ -28,6 +31,29 @@ function PhotoForm({ image, onCancel, onSaved }) {
   const [alt, setAlt] = useState(image?.alt ?? 'Photobooth event Memoribox');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  // Flyer: catatan cabang opsional (kosong = info umum). Daftar cabang dimuat dari Mimo Apps saat kategori Flyer dipilih.
+  const [branch, setBranch] = useState(image ? notes[image.id] || '' : '');
+  const [branches, setBranches] = useState(null); // null = belum dimuat
+  const [branchError, setBranchError] = useState(false);
+  const isFlyer = category === 'Flyer';
+
+  useEffect(() => {
+    if (!isFlyer || branches !== null) return undefined;
+    let cancelled = false;
+    readOfflineNames()
+      .then((names) => !cancelled && setBranches(names))
+      .catch(() => {
+        if (cancelled) return;
+        setBranchError(true);
+        setBranches([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isFlyer, branches]);
+
+  const branchOptions = [NO_BRANCH, ...new Set([...(branch ? [branch] : []), ...(branches || [])])].map((o) => (typeof o === 'string' ? { value: o, label: o } : o));
 
   // Pratinjau file baru; URL dilepas saat file berganti atau form ditutup agar tidak bocor memori.
   useEffect(() => {
@@ -63,6 +89,18 @@ function PhotoForm({ image, onCancel, onSaved }) {
     }
   };
 
+  // Catatan cabang hanya untuk kategori Flyer; gagal menyimpan catatan tidak membatalkan foto.
+  const saveBranch = async (imageId) => {
+    const wanted = isFlyer ? branch : '';
+    if (!wanted && !notes[imageId]) return wanted;
+    try {
+      await setFlyerBranch(imageId, wanted);
+    } catch (err) {
+      toast.error(`Foto tersimpan, tetapi catatan cabang gagal: ${err?.message || 'galat'}`);
+    }
+    return wanted;
+  };
+
   const submit = async (e) => {
     e.preventDefault();
     if (!title.trim()) return setError('Judul foto wajib diisi.');
@@ -74,8 +112,9 @@ function PhotoForm({ image, onCancel, onSaved }) {
         const patch = { title: title.trim(), category, alt: alt.trim() };
         const { error: updateError } = await supabase.from('gallery_images').update(patch).eq('id', image.id);
         if (updateError) throw updateError;
+        const savedBranch = await saveBranch(image.id);
         toast.success('Data foto diperbarui');
-        onSaved({ ...image, ...patch });
+        onSaved({ ...image, ...patch }, savedBranch);
         return;
       }
       const fileExt = file.name ? file.name.split('.').pop() : 'webp';
@@ -85,8 +124,9 @@ function PhotoForm({ image, onCancel, onSaved }) {
       const publicUrl = supabase.storage.from('gallery').getPublicUrl(fileName).data.publicUrl;
       const { data, error: insertError } = await supabase.from('gallery_images').insert([{ url: publicUrl, category, title: title.trim(), alt: alt.trim() }]).select().single();
       if (insertError) throw insertError;
+      const savedBranch = await saveBranch(data.id);
       toast.success('Foto ditambahkan ke galeri');
-      onSaved(data);
+      onSaved(data, savedBranch);
     } catch (err) {
       setError(err?.message || 'Gagal menyimpan foto.');
       setBusy(false);
@@ -124,6 +164,18 @@ function PhotoForm({ image, onCancel, onSaved }) {
 
       <Field label="Judul foto *" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus />
       <CustomListbox label="Kategori" options={CATEGORY_OPTIONS} value={category} onChange={setCategory} />
+      {isFlyer && (
+        <div className="space-y-1.5">
+          <CustomListbox label="Berlaku di cabang" options={branchOptions} value={branch} onChange={setBranch} />
+          <p className="text-xs text-ink-500">
+            {branches === null
+              ? 'Memuat daftar lokasi...'
+              : branchError
+                ? 'Daftar lokasi gagal dimuat. Biarkan kosong untuk info umum, atau coba buka form ini lagi.'
+                : 'Pilih lokasi (dari menu Lokasi) bila flyer ini khusus satu cabang. Untuk info biasa, biarkan "Info umum".'}
+          </p>
+        </div>
+      )}
       <Field label="Teks alternatif" value={alt} onChange={(e) => setAlt(e.target.value)} helper="Deskripsi singkat foto untuk pembaca layar dan SEO." />
     </ModalForm>
   );
@@ -135,6 +187,7 @@ export default function AdminGallery() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [activeCategory, setActiveCategory] = useState('Semua');
+  const [notes, setNotes] = useState({}); // catatan cabang flyer: { [id foto]: nama cabang }
 
   const fetchImages = async () => {
     setLoading(true);
@@ -143,6 +196,7 @@ export default function AdminGallery() {
       const { data, error } = await supabase.from('gallery_images').select('id, url, category, title, alt, created_at').order('created_at', { ascending: false });
       if (error) throw error;
       setImages(data || []);
+      readFlyerBranches().then(setNotes).catch(() => setNotes({})); // catatan opsional: gagal dimuat tidak menghalangi galeri
     } catch (error) {
       console.error('Gagal memuat galeri:', error);
       setLoadError(true);
@@ -172,16 +226,23 @@ export default function AdminGallery() {
       return;
     }
     setImages((prev) => prev.filter((i) => i.id !== img.id));
+    if (notes[img.id]) setFlyerBranch(img.id, '').then(setNotes).catch(() => {}); // bersihkan catatan cabang milik foto ini
     toast.success('Foto dihapus');
   };
 
-  const handleSaved = (saved) => {
+  const handleSaved = (saved, branch = '') => {
+    setNotes((n) => {
+      const next = { ...n };
+      if (branch) next[saved.id] = branch;
+      else delete next[saved.id];
+      return next;
+    });
     setImages((prev) => (prev.some((i) => i.id === saved.id) ? prev.map((i) => (i.id === saved.id ? saved : i)) : [saved, ...prev]));
   };
 
   // Form tambah/ubah foto tampil sebagai modal (bottom sheet di layar sempit).
   const openForm = (image) =>
-    open((close) => <PhotoForm image={image} onCancel={close} onSaved={(saved) => { handleSaved(saved); close(); }} />, { size: 'md' });
+    open((close) => <PhotoForm image={image} notes={notes} onCancel={close} onSaved={(saved, branch) => { handleSaved(saved, branch); close(); }} />, { size: 'md' });
 
   const filteredImages = activeCategory === 'Semua' ? images : images.filter((img) => img.category === activeCategory);
 
@@ -224,7 +285,7 @@ export default function AdminGallery() {
               <div className="p-3 flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <p className="text-sm font-bold text-ink-900 truncate">{img.title}</p>
-                  <p className="text-xs text-yellow-800 font-semibold truncate">{img.category}</p>
+                  <p className="text-xs text-yellow-800 font-semibold truncate">{img.category}{notes[img.id] ? ` · ${notes[img.id]}` : ''}</p>
                 </div>
                 <div className="flex items-center shrink-0">
                   <IconButton icon={FiEdit2} label={`Ubah foto ${img.title}`} onClick={() => openForm(img)} />

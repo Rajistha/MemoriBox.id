@@ -4,6 +4,8 @@ import SiteShell from '@/components/landing/SiteShell';
 import Hero from '@/components/landing/Hero';
 import Services from '@/components/landing/Services';
 import GalleryCarousel from '@/components/landing/GalleryCarousel';
+import FlyerShowcase from '@/components/landing/FlyerShowcase';
+import PromoPopup from '@/components/landing/PromoPopup';
 import PricePackages from '@/components/landing/PricePackages';
 import BookingCalendarSection from '@/components/landing/BookingCalendarSection';
 import OfflineLocations from '@/components/landing/OfflineLocations';
@@ -48,7 +50,7 @@ export const metadata = {
 };
 
 export default async function MainPage() {
-  const { packages, gallery, reviews, logos, offline, profile } = await getLandingData();
+  const { packages, gallery, flyers, reviews, logos, offline, profile } = await getLandingData();
 
   // Data terstruktur (JSON-LD) agar mesin pencari dan asisten AI memahami siapa MemoriBox, apa layanannya, dan berapa harganya.
   const base = siteUrl('');
@@ -87,6 +89,7 @@ export default async function MainPage() {
   return (
     <SiteShell showGallery={gallery.length > 0}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString({ '@context': 'https://schema.org', '@graph': graph }) }} />
+      <PromoPopup />
       <Hero
         gallery={gallery}
         logos={logos}
@@ -97,6 +100,7 @@ export default async function MainPage() {
       />
       <OfflineLocations locations={offline} />
       <GalleryCarousel gallery={gallery} />
+      <FlyerShowcase flyers={flyers} />
       <ClientMarquee logos={logos} />
       <PricePackages packages={packages} />
       <BookingCalendarSection />

@@ -117,6 +117,7 @@ export function GalleryViewer({ items, index, onChange, onClose }) {
       <div className="mt-5 text-center" onClick={(e) => e.stopPropagation()}>
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-yellow-500">{labelOf(item.category)}</p>
         {item.title && <p className="mt-1 font-heading font-bold text-lg text-white">{item.title}</p>}
+        {item.note && <p className="mt-1 text-sm font-semibold text-yellow-300">{item.note}</p>}
         <p className="mt-3 inline-block px-3 h-7 leading-7 rounded-sm bg-white/10 text-white text-xs font-semibold">
           {index + 1} / {total}
         </p>

@@ -49,6 +49,7 @@ export function Navbar({ packages = [], showGallery = true }) {
     { label: 'Beranda', href: '/#beranda' },
     { label: 'Paket', children: pkgItems },
     { label: 'Cek Jadwal', href: '/jadwal' },
+    { label: 'Promo', href: '/promo' },
     ...(showGallery ? [{ label: 'Galeri', href: '/galeri' }] : []),
   ];
 
@@ -84,6 +85,7 @@ export function Navbar({ packages = [], showGallery = true }) {
   const isActive = (l) => {
     if (l.children) return pathname.startsWith('/paket') || pathname === '/kalkulator';
     if (l.href === '/jadwal') return pathname === '/jadwal';
+    if (l.href === '/promo') return pathname.startsWith('/promo');
     if (l.href === '/galeri') return pathname.startsWith('/galeri');
     if (pathname !== '/') return false;
     return hash === '' || hash === '#beranda';

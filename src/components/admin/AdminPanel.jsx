@@ -36,6 +36,8 @@ const AdminQueue = load(() => import('@/components/admin/AdminQueue'));
 const AdminSesi = load(() => import('@/components/admin/AdminSesi'));
 const AdminShort = load(() => import('@/components/admin/AdminShort'));
 const AdminOffline = load(() => import('@/components/admin/AdminOffline'));
+const AdminPopups = load(() => import('@/components/admin/AdminPopups'));
+const AdminPromoPosters = load(() => import('@/components/admin/AdminPromoPosters'));
 const AdminProfil = load(() => import('@/components/admin/AdminProfil'));
 const AdminPhotoboxDashboard = load(() => import('@/components/admin/AdminPhotoboxDashboard'));
 const AdminPhotoboxBranches = load(() => import('@/components/admin/AdminPhotoboxBranches'));
@@ -72,11 +74,11 @@ const SLUG_TAB = {
   invoices: 'finance_invoice',
   documents: 'finance_invoice',
 };
-const KNOWN_TABS = ['schedule', 'gallery', 'reviews', 'logos', 'offline', 'profil', 'pricelist', 'links', 'short', 'queue', 'sesi', 'usage', 'serverapp', 'photobox', 'cabang', 'transaksi', 'laporan', 'analisis', 'template', 'sticker', 'splash', 'voucher', 'bagihasil'];
+const KNOWN_TABS = ['schedule', 'gallery', 'reviews', 'logos', 'offline', 'popup', 'promo', 'profil', 'pricelist', 'links', 'short', 'queue', 'sesi', 'usage', 'serverapp', 'photobox', 'cabang', 'transaksi', 'laporan', 'analisis', 'template', 'sticker', 'splash', 'voucher', 'bagihasil'];
 
 // Tab lama yang sudah memakai kepala halaman sendiri (PageHeader di dalam komponennya).
 // Dashboard memakai sapaan sebagai kepala halamannya sendiri (satu baris), jadi tidak ada judul panel di atasnya.
-const OWN_HEADER_TABS = ['dashboard', 'queue', 'sesi', 'short', 'reviews', 'logos', 'gallery', 'schedule', 'offline', 'links'];
+const OWN_HEADER_TABS = ['dashboard', 'queue', 'sesi', 'short', 'reviews', 'logos', 'gallery', 'schedule', 'offline', 'popup', 'promo', 'links'];
 
 const PHOTOBOX_TABS = ['serverapp', 'photobox', 'cabang', 'transaksi', 'laporan', 'analisis', 'template', 'sticker', 'splash', 'voucher'];
 
@@ -86,6 +88,8 @@ const SUBTITLES = {
   reviews: 'Kelola ulasan pelanggan yang ditampilkan.',
   logos: 'Kelola logo klien dan mitra.',
   offline: 'Kelola lokasi photobox offline.',
+  popup: 'Kelola popup iklan di landing page.',
+  promo: 'Kelola poster di halaman promo.',
   profil: 'Data profil dan kontak bisnis.',
   pricelist: 'Atur paket dan harga yang tampil di situs.',
   links: 'Kelola halaman tautan (bio-link) publik.',
@@ -200,6 +204,8 @@ export default function AdminPanel() {
     if (activeTab === 'pricelist') return 'Pricelist';
     if (activeTab === 'logos') return 'Logo';
     if (activeTab === 'offline') return 'Lokasi Offline';
+    if (activeTab === 'popup') return 'Popup';
+    if (activeTab === 'promo') return 'Poster Promo';
     if (activeTab === 'profil') return 'Profil';
     if (activeTab === 'reviews') return 'Ulasan';
     if (activeTab === 'usage') return 'Server Web';
@@ -337,6 +343,8 @@ export default function AdminPanel() {
             {activeTab === 'reviews' && <AdminReviews />}
             {activeTab === 'logos' && <AdminLogos />}
             {activeTab === 'offline' && <AdminOffline />}
+            {activeTab === 'popup' && <AdminPopups />}
+            {activeTab === 'promo' && <AdminPromoPosters />}
             {activeTab === 'profil' && <AdminProfil />}
             {activeTab === 'pricelist' && <AdminPricelist />}
             {activeTab === 'links' && <AdminLinks />}
