@@ -7,7 +7,7 @@ import { FiX, FiCopy, FiMapPin, FiCalendar } from 'react-icons/fi';
 import { supabase } from '@/lib/supabase';
 import { POPUP_KEY, POSTER_KEY, DEFAULT_PROMO_BODY, activePoster, normalizePopups, pickActivePopup } from '@/lib/landingPopups';
 import { formatDate } from '@/lib/utils';
-import { normalizePromoPoster, promoStatus, periodLabel } from '@/lib/promoPosters';
+import { normalizePromoPoster, promoStatus } from '@/lib/promoPosters';
 import ThemedToaster from '@/components/ui/ThemedToaster';
 
 const CLOSED_KEY = 'memoribox_popup_closed';
@@ -213,9 +213,9 @@ export function PromoPopup() {
             id: `promoposter:${p.id}:${raw.updated_at}`,
             data: {
               imageUrl: p.imageUrl,
-              title: p.title,
-              body: p.description,
-              period: p.startDate || p.endDate ? periodLabel(p.startDate, p.endDate) : '',
+              title: '', // keterangan di bawah gambar hanya lokasi
+              body: '',
+              period: '',
               location: p.location,
               linkUrl: '/promo',
             },
