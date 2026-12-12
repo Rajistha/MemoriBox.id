@@ -1,4 +1,4 @@
-// Laporan PDF event photobox (A4): kop, ringkasan, rincian per hari, per cabang, dan seluruh transaksi.
+// Laporan PDF event photobox (A4): kop, ringkasan, rincian per hari, dan seluruh transaksi.
 // Memakai jsPDF + autoTable langsung (teks tajam, tabel terpotong rapi antarhalaman, header tabel diulang).
 // Tanpa impor `@/` agar bisa dijalankan di Node untuk uji cepat; logo dan profil bisnis diberikan pemanggil.
 import { reportBreakdown, paperOf } from './photoboxEvents.js';
@@ -24,7 +24,6 @@ const slug = (t) => String(t).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(
 /**
  * @param {object} o
  * @param {{name:string,startDate:string,endDate:string,branchIds:number[]}} o.event
- * @param {string[]} o.branchNames   nama cabang event, urut sama dengan event.branchIds
  * @param {string[]} o.days          semua tanggal event
  * @param {string}   o.day           tanggal terpilih ('' = semua hari)
  * @param {object[]} o.rows          transaksi (dengan _day, _branchId)
@@ -34,7 +33,7 @@ const slug = (t) => String(t).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(
  * @param {string}   o.logo          data URL gambar logo (opsional)
  * @param {boolean}  [o.save=true]   false = kembalikan objek jsPDF tanpa mengunduh
  */
-export async function buildEventReportPdf({ event, branchNames, days, day, rows, printPrices, truncated, company = {}, logo, save = true }) {
+export async function buildEventReportPdf({ event, days, day, rows, printPrices, truncated, company = {}, logo, save = true }) {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
   const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
   const W = doc.internal.pageSize.getWidth();
@@ -84,18 +83,16 @@ export async function buildEventReportPdf({ event, branchNames, days, day, rows,
   const info = [
     ['PERIODE', period],
     ['CAKUPAN LAPORAN', day ? dayText(day) : `Semua hari (${days.length} hari)`],
-    ['CABANG', branchNames.join(', ') || '-'],
     ['DICETAK', printedAt],
   ];
-  const colW = CW / 2 - 3;
+  const colW = CW / info.length;
   info.forEach(([label, value], i) => {
-    const x = M + (i % 2) * (colW + 6);
-    const yy = y + Math.floor(i / 2) * 13;
-    doc.setFont('helvetica', 'bold').setFontSize(7).setTextColor(...INK_SOFT).text(label, x, yy);
+    const x = M + i * colW;
+    doc.setFont('helvetica', 'bold').setFontSize(7).setTextColor(...INK_SOFT).text(label, x, y);
     doc.setFont('helvetica', 'normal').setFontSize(9.5).setTextColor(...INK);
-    doc.text(doc.splitTextToSize(value, colW).slice(0, 2), x, yy + 4.5);
+    doc.text(doc.splitTextToSize(value, colW - 4).slice(0, 2), x, y + 4.5);
   });
-  y += 29;
+  y += 18;
 
   // ---- Kartu ringkasan ----
   const cards = [
@@ -163,27 +160,8 @@ export async function buildEventReportPdf({ event, branchNames, days, day, rows,
     y = doc.lastAutoTable.finalY + 10;
   }
 
-  // ---- Per cabang ----
-  if (data.perBranch.length) {
-    section('Rincian per cabang');
-    autoTable(doc, {
-      ...baseStyle,
-      startY: y,
-      head: [['Cabang', 'Transaksi', 'Foto', 'Cetak tambahan', 'Kertas (lembar)', 'Pendapatan']],
-      body: [
-        ...data.perBranch.map((b) => [b.name, b.count, b.photoCount, `${b.printSheets} lembar`, b.paper, rp(b.revenue)]),
-        totalRow(['Total', t.count, t.photoCount, `${t.printSheets} lembar`, t.paper, rp(t.revenue)]),
-      ],
-      columnStyles: { 1: right, 2: right, 3: right, 4: right, 5: right },
-      didParseCell: (h) => {
-        if (h.section === 'head' && h.column.index >= 1) h.cell.styles.halign = 'right';
-      },
-    });
-    y = doc.lastAutoTable.finalY + 10;
-  }
-
   // ---- Seluruh transaksi ----
-  section('Daftar transaksi', `${rows.length} transaksi${t.unpaid ? `, ${t.unpaid} belum lunas (tidak dihitung)` : ''}`);
+  section('Daftar transaksi', `${rows.length} transaksi${t.unpaid ? ` · ${t.unpaid} tidak berhasil` : ''}`);
   if (rows.length === 0) {
     doc.setFont('helvetica', 'italic').setFontSize(9).setTextColor(...INK_SOFT).text('Belum ada transaksi pada cakupan laporan ini.', M, y + 2);
     y += 8;
@@ -215,20 +193,15 @@ export async function buildEventReportPdf({ event, branchNames, days, day, rows,
     y = doc.lastAutoTable.finalY + 8;
   }
 
-  // ---- Catatan ----
-  const notes = [
-    'Hanya transaksi berstatus Berhasil yang dihitung dalam pendapatan dan kertas.',
-    'Foto dihitung 1 lembar per transaksi. Cetak tambahan = harga transaksi dibagi harga cetak cabang (API tidak mengirim jumlah cetak), jadi bisa meleset bila harga cetak pernah diubah.',
-  ];
-  if (truncated) notes.push('PERHATIAN: data satu cabang pada satu hari mencapai batas 1.000 transaksi; angka bisa kurang.');
-  const noteLines = notes.flatMap((n) => doc.splitTextToSize(`- ${n}`, CW));
-  if (y + noteLines.length * 3.8 + 6 > H - 16) {
-    doc.addPage();
-    y = 18;
+  // ---- Peringatan data terpotong (hanya bila terjadi) ----
+  if (truncated) {
+    const warn = doc.splitTextToSize('PERHATIAN: data satu cabang pada satu hari mencapai batas 1.000 transaksi; angka bisa kurang.', CW);
+    if (y + warn.length * 3.8 + 4 > H - 16) {
+      doc.addPage();
+      y = 18;
+    }
+    doc.setFont('helvetica', 'bold').setFontSize(7.5).setTextColor(...INK_SOFT).text(warn, M, y + 2);
   }
-  doc.setFont('helvetica', 'bold').setFontSize(7.5).setTextColor(...INK_SOFT).text('CATATAN', M, y);
-  doc.setFont('helvetica', 'normal').setFontSize(7.5);
-  doc.text(noteLines, M, y + 4.2);
 
   // ---- Footer tiap halaman ----
   const pages = doc.getNumberOfPages();

@@ -2,14 +2,14 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import toast from 'react-hot-toast';
-import { FiPlus, FiEdit2, FiTrash2, FiCalendar, FiDollarSign, FiShoppingBag, FiFileText, FiDownload, FiEye } from 'react-icons/fi';
+import { FiPlus, FiEdit2, FiTrash2, FiCalendar, FiDollarSign, FiShoppingBag, FiFileText, FiCamera, FiDownload, FiEye } from 'react-icons/fi';
 import { formatRupiah } from '@/lib/utils';
 import { supabase } from '@/lib/supabase';
 import { SITE_PROFILE_KEY, normalizeProfile } from '@/lib/siteProfile';
 import { MEMORIBOX_LOGO_BASE64 } from '@/assets/logoBase64';
 import { fetchAllBranches, mapLimit } from '@/lib/photobox';
 import { listEvents, saveEvent, deleteEvent, fetchEventTransactions } from '@/lib/photoboxEventData';
-import { eventDays, validateEvent, summarizeTransactions, paperOf } from '@/lib/photoboxEvents';
+import { eventDays, validateEvent, summarizeTransactions, paperOf, reportBreakdown } from '@/lib/photoboxEvents';
 import { useModal } from '@/components/ui/ModalProvider';
 import CustomListbox from '@/components/ui/CustomListbox';
 import Badge from '@/components/ui/Badge';
@@ -110,10 +110,19 @@ function EventDetail({ event, branches, onBack }) {
   const rows = useMemo(() => data?.rows || [], [data]);
   const printPrices = useMemo(() => printPricesOf(branches), [branches]);
   const summary = useMemo(() => summarizeTransactions(rows, printPrices), [rows, printPrices]);
+  const split = useMemo(() => reportBreakdown(rows, [], printPrices).total, [rows, printPrices]);
   const perDay = useMemo(() => {
     if (day) return [];
-    return eventDays(event.startDate, event.endDate).map((d) => ({ day: d, ...summarizeTransactions(rows.filter((r) => r._day === d), printPrices) }));
+    return reportBreakdown(rows, eventDays(event.startDate, event.endDate), printPrices).perDay;
   }, [rows, day, event, printPrices]);
+
+  const dayColumns = [
+    { key: 'day', header: 'Tanggal', render: (p) => <span className="font-bold text-ink-900">{dayLabel(p.day)}</span> },
+    { key: 'sessions', header: 'Sesi', className: 'text-right', render: (p) => p.photoCount },
+    { key: 'trx', header: 'Transaksi', className: 'text-right', render: (p) => p.count },
+    { key: 'paper', header: 'Kertas (lembar)', className: 'text-right', render: (p) => p.paper },
+    { key: 'revenue', header: 'Pendapatan', className: 'text-right', render: (p) => <span className="font-bold">{formatRupiah(p.revenue)}</span> },
+  ];
 
   const [exporting, setExporting] = useState(false);
   const exportPdf = async () => {
@@ -129,7 +138,6 @@ function EventDetail({ event, branches, onBack }) {
       const { buildEventReportPdf } = await import('@/lib/photoboxEventReport');
       await buildEventReportPdf({
         event,
-        branchNames: event.branchIds.map((id) => branchNameOf(branches, id)),
         days: eventDays(event.startDate, event.endDate),
         day,
         rows,
@@ -177,22 +185,31 @@ function EventDetail({ event, branches, onBack }) {
               Data satu cabang pada satu hari mencapai batas 1.000 transaksi; angka bisa kurang.
             </p>
           )}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <StatTile icon={FiDollarSign} label="Pendapatan" value={formatRupiah(summary.revenue)} />
-            <StatTile icon={FiShoppingBag} label="Transaksi berhasil" value={summary.count} />
-            <StatTile icon={FiFileText} label="Kertas terpakai" value={summary.paper} hint="lembar, termasuk cetak tambahan" />
+            <StatTile icon={FiCamera} label="Total sesi" value={split.photoCount} hint="sesi foto berhasil" />
+            <StatTile icon={FiShoppingBag} label="Transaksi berhasil" value={summary.count} hint="foto + cetak tambahan" />
+            <StatTile icon={FiFileText} label="Kertas terpakai" value={summary.paper} hint={`${split.photoCount} foto + ${split.printSheets} cetak tambahan`} />
           </div>
-          {!day && (
-            <Section title="Per hari" flush>
-              <ul className="divide-y divide-line">
-                {perDay.map((p) => (
-                  <li key={p.day} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
-                    <button type="button" className="font-semibold text-ink-900 hover:underline cursor-pointer" onClick={() => setDay(p.day)}>{dayLabel(p.day)}</button>
-                    <span className="text-ink-500 tabular-nums">{p.count} transaksi · {p.paper} lembar · {formatRupiah(p.revenue)}</span>
-                  </li>
-                ))}
-              </ul>
-            </Section>
+          {!day && perDay.length > 1 && (
+            <div className="space-y-2">
+              <div>
+                <h3 className="text-sm font-heading font-bold text-ink-900">Rincian per hari</h3>
+                <p className="text-xs text-ink-500">Klik satu hari untuk melihat transaksinya.</p>
+              </div>
+              <DataTable
+                columns={dayColumns}
+                rows={perDay}
+                rowKey={(p) => p.day}
+                onRowClick={(p) => setDay(p.day)}
+                renderCard={(p) => (
+                  <button type="button" onClick={() => setDay(p.day)} className="w-full text-left p-3 cursor-pointer">
+                    <p className="font-bold text-sm text-ink-900">{dayLabel(p.day)}</p>
+                    <p className="text-xs text-ink-500 mt-0.5">{p.photoCount} sesi · {p.count} transaksi · {p.paper} lembar · {formatRupiah(p.revenue)}</p>
+                  </button>
+                )}
+              />
+            </div>
           )}
           {rows.length === 0 ? (
             <EmptyBlock icon={FiShoppingBag} title="Belum ada transaksi" text="Tidak ada transaksi pada cabang dan tanggal event ini." />
@@ -230,7 +247,7 @@ export default function AdminPhotoboxEvents() {
     await mapLimit(list, 2, async (ev) => {
       try {
         const { rows } = await fetchEventTransactions({ event: ev });
-        setStats((s) => ({ ...s, [ev.id]: { summary: summarizeTransactions(rows, printPrices) } }));
+        setStats((s) => ({ ...s, [ev.id]: { summary: reportBreakdown(rows, [], printPrices).total } }));
       } catch {
         setStats((s) => ({ ...s, [ev.id]: { failed: true } }));
       }
@@ -326,7 +343,7 @@ export default function AdminPhotoboxEvents() {
                 </div>
                 <div className="flex items-end gap-3 pt-3 border-t border-line">
                 <button type="button" onClick={() => setSelected(ev)} className="flex-1 min-w-0 grid grid-cols-3 gap-2 text-left cursor-pointer">
-                  {[['Pendapatan', st?.summary && formatRupiah(st.summary.revenue)], ['Transaksi', st?.summary?.count], ['Kertas', st?.summary && `${st.summary.paper} lembar`]].map(([label, value]) => (
+                  {[['Pendapatan', st?.summary && formatRupiah(st.summary.revenue)], ['Sesi', st?.summary?.photoCount], ['Kertas', st?.summary && `${st.summary.paper} lembar`]].map(([label, value]) => (
                     <span key={label} className="min-w-0">
                       <span className="block text-xs text-ink-500">{label}</span>
                       <span className="block text-sm font-bold text-ink-900 tabular-nums truncate">{st?.failed ? '-' : value ?? '…'}</span>
