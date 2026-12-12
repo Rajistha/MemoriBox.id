@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { eventDays, validateEvent, summarizeTransactions, MAX_EVENT_DAYS } from './photoboxEvents.js';
+import { eventDays, validateEvent, summarizeTransactions, paperOf, reportBreakdown, MAX_EVENT_DAYS } from './photoboxEvents.js';
 
 const other = { id: 'a', name: 'Nikahan', branchIds: [1, 2], startDate: '2026-12-10', endDate: '2026-12-12' };
 const draft = (o = {}) => ({ name: 'Expo', branchIds: [3], startDate: '2026-12-10', endDate: '2026-12-11', ...o });
@@ -64,4 +64,70 @@ test('summarizeTransactions counts only SUCCESS and treats each as one sheet', (
 
 test('summarizeTransactions returns zeros for no transactions', () => {
   assert.deepEqual(summarizeTransactions([]), { revenue: 0, count: 0, paper: 0 });
+});
+
+test('paperOf counts an additional print as price divided by the branch print price', () => {
+  const tx = { type: 'ADDITIONAL_PRINT', paymentStatus: 'SUCCESS', price: '30000', _branchId: 7 };
+  assert.equal(paperOf(tx, { 7: 10000 }), 3);
+});
+
+test('paperOf counts a photo transaction as one sheet', () => {
+  assert.equal(paperOf({ type: 'PHOTO_BOX', paymentStatus: 'SUCCESS', price: 50000, _branchId: 7 }, { 7: 10000 }), 1);
+});
+
+test('paperOf falls back to one sheet when the branch print price is unknown or zero', () => {
+  const tx = { type: 'ADDITIONAL_PRINT', paymentStatus: 'SUCCESS', price: 30000, _branchId: 9 };
+  assert.equal(paperOf(tx, {}), 1);
+  assert.equal(paperOf(tx, { 9: 0 }), 1);
+});
+
+test('paperOf never returns less than one sheet for an additional print', () => {
+  assert.equal(paperOf({ type: 'ADDITIONAL_PRINT', paymentStatus: 'SUCCESS', price: 1000, _branchId: 7 }, { 7: 10000 }), 1);
+});
+
+test('paperOf is zero for a transaction that was not paid', () => {
+  assert.equal(paperOf({ type: 'ADDITIONAL_PRINT', paymentStatus: 'PENDING', price: 30000, _branchId: 7 }, { 7: 10000 }), 0);
+});
+
+test('summarizeTransactions adds the extra sheets of additional prints to the paper total', () => {
+  const txs = [
+    { type: 'PHOTO_BOX', paymentStatus: 'SUCCESS', price: 50000, _branchId: 7 },
+    { type: 'ADDITIONAL_PRINT', paymentStatus: 'SUCCESS', price: 30000, _branchId: 7 },
+    { type: 'ADDITIONAL_PRINT', paymentStatus: 'PENDING', price: 20000, _branchId: 7 },
+  ];
+  assert.deepEqual(summarizeTransactions(txs, { 7: 10000 }), { revenue: 80000, count: 2, paper: 4 });
+});
+
+const reportRows = [
+  { type: 'PHOTO_BOX', paymentStatus: 'SUCCESS', price: 50000, _day: '2026-12-10', _branchId: 1, branchInformationName: 'Booth A' },
+  { type: 'ADDITIONAL_PRINT', paymentStatus: 'SUCCESS', price: 30000, _day: '2026-12-10', _branchId: 1, branchInformationName: 'Booth A' },
+  { type: 'PHOTO_BOX', paymentStatus: 'SUCCESS', price: 40000, _day: '2026-12-11', _branchId: 2, branchInformationName: 'Booth B' },
+  { type: 'PHOTO_BOX', paymentStatus: 'PENDING', price: 40000, _day: '2026-12-11', _branchId: 2, branchInformationName: 'Booth B' },
+];
+const days = ['2026-12-10', '2026-12-11', '2026-12-12'];
+const prices = { 1: 10000, 2: 10000 };
+const pick = ({ revenue, count, photoCount, printCount, printSheets, paper, unpaid }) => ({ revenue, count, photoCount, printCount, printSheets, paper, unpaid });
+
+test('reportBreakdown totals separate photos from additional prints and count unpaid ones', () => {
+  const r = reportBreakdown(reportRows, days, prices);
+  assert.deepEqual(pick(r.total), { revenue: 120000, count: 3, photoCount: 2, printCount: 1, printSheets: 3, paper: 5, unpaid: 1 });
+});
+
+test('reportBreakdown lists every event day, including days without transactions', () => {
+  const r = reportBreakdown(reportRows, days, prices);
+  assert.deepEqual(r.perDay.map((d) => d.day), days);
+  assert.deepEqual(pick(r.perDay[0]), { revenue: 80000, count: 2, photoCount: 1, printCount: 1, printSheets: 3, paper: 4, unpaid: 0 });
+  assert.deepEqual(pick(r.perDay[2]), { revenue: 0, count: 0, photoCount: 0, printCount: 0, printSheets: 0, paper: 0, unpaid: 0 });
+});
+
+test('reportBreakdown groups by branch with the highest revenue first', () => {
+  const r = reportBreakdown(reportRows, days, prices);
+  assert.deepEqual(r.perBranch.map((b) => [b.name, b.revenue, b.paper]), [['Booth A', 80000, 4], ['Booth B', 40000, 1]]);
+});
+
+test('reportBreakdown handles no rows', () => {
+  const r = reportBreakdown([], days, prices);
+  assert.equal(r.total.revenue, 0);
+  assert.deepEqual(r.perBranch, []);
+  assert.equal(r.perDay.length, 3);
 });

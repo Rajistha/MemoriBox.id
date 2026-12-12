@@ -515,7 +515,7 @@ export default function AdminRevenueShare() {
     }
     if (!form.partners.some((p) => p.name.trim())) return 'Isi nama mitra terlebih dahulu.';
     if (calc.overAllocated) return 'Total persen mitra melebihi 100%.';
-    if (!calc.income) return 'Pemasukan masih kosong. Pilih booth atau isi pemasukan secara manual.';
+    if (!calc.income) return `Pemasukan masih kosong. Pilih ${isEvent ? 'event' : 'booth'} atau isi pemasukan secara manual.`;
     return '';
   };
 
@@ -617,7 +617,7 @@ export default function AdminRevenueShare() {
         Memoribox simpan <span className="font-bold">{formatRupiah(calc.ownerAmount)}</span>
       </p>
       <dl className="mt-4 pt-3 border-t border-line space-y-1.5 text-xs">
-        <div className="flex justify-between gap-3"><dt className="text-ink-500">Pemasukan booth ({form.trx} transaksi)</dt><dd className="font-semibold tabular-nums">{formatRupiah(calc.income)}</dd></div>
+        <div className="flex justify-between gap-3"><dt className="text-ink-500">Pemasukan {isEvent ? 'event' : 'booth'} ({form.trx} transaksi)</dt><dd className="font-semibold tabular-nums">{formatRupiah(calc.income)}</dd></div>
         {calc.fee > 0 && <div className="flex justify-between gap-3"><dt className="text-ink-500">Fee payment gateway</dt><dd className="font-semibold tabular-nums text-danger">-{formatRupiah(calc.fee)}</dd></div>}
         {calc.costTotal > 0 && <div className="flex justify-between gap-3"><dt className="text-ink-500">Biaya periode</dt><dd className="font-semibold tabular-nums text-danger">-{formatRupiah(calc.costTotal)}</dd></div>}
         <div className="flex justify-between gap-3 pt-1.5 border-t border-line"><dt className="font-bold text-ink-900">{profit ? 'Keuntungan dibagi' : 'Omzet dibagi'}</dt><dd className="font-bold tabular-nums">{formatRupiah(calc.base)}</dd></div>
@@ -891,7 +891,7 @@ export default function AdminRevenueShare() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <Field
-                  label="Pemasukan booth (Rp)"
+                  label={isEvent ? 'Pemasukan event (Rp)' : 'Pemasukan booth (Rp)'}
                   inputMode="numeric"
                   value={form.income}
                   onChange={(e) => patch({ income: formatThousand(e.target.value) })}
@@ -900,8 +900,8 @@ export default function AdminRevenueShare() {
                     incomeState === 'loading'
                       ? 'Memuat dari server photobox...'
                       : form.trx
-                        ? `${form.trx} transaksi${selectedBoothNames ? ` dari ${selectedBoothNames}` : ''}. Bisa diubah manual.`
-                        : 'Terisi otomatis setelah memilih booth. Bisa diisi manual.'
+                        ? `${form.trx} transaksi${isEvent ? (form.eventName ? ` dari ${form.eventName}` : '') : selectedBoothNames ? ` dari ${selectedBoothNames}` : ''}. Bisa diubah manual.`
+                        : `Terisi otomatis setelah memilih ${isEvent ? 'event' : 'booth'}. Bisa diisi manual.`
                   }
                 />
                 {incomeState === 'error' && (

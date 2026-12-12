@@ -2,12 +2,14 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import toast from 'react-hot-toast';
-import { FiPlus, FiEdit2, FiTrash2, FiCalendar, FiDollarSign, FiShoppingBag, FiFileText, FiDownload } from 'react-icons/fi';
+import { FiPlus, FiEdit2, FiTrash2, FiCalendar, FiDollarSign, FiShoppingBag, FiFileText, FiDownload, FiEye } from 'react-icons/fi';
 import { formatRupiah } from '@/lib/utils';
-import { toCsv, downloadTextFile } from '@/lib/csv';
+import { supabase } from '@/lib/supabase';
+import { SITE_PROFILE_KEY, normalizeProfile } from '@/lib/siteProfile';
+import { MEMORIBOX_LOGO_BASE64 } from '@/assets/logoBase64';
 import { fetchAllBranches, mapLimit } from '@/lib/photobox';
 import { listEvents, saveEvent, deleteEvent, fetchEventTransactions } from '@/lib/photoboxEventData';
-import { eventDays, validateEvent, summarizeTransactions } from '@/lib/photoboxEvents';
+import { eventDays, validateEvent, summarizeTransactions, paperOf } from '@/lib/photoboxEvents';
 import { useModal } from '@/components/ui/ModalProvider';
 import CustomListbox from '@/components/ui/CustomListbox';
 import Badge from '@/components/ui/Badge';
@@ -24,6 +26,9 @@ const dayLabel = (ymd) => {
   return `${Number(d)} ${MONTHS[Number(m) - 1]} ${y}`;
 };
 const periodLabel = (e) => (e.startDate === e.endDate ? dayLabel(e.startDate) : `${dayLabel(e.startDate)} – ${dayLabel(e.endDate)}`);
+
+// Harga cetak per cabang (untuk menghitung lembar cetak tambahan dari harga transaksinya).
+const printPricesOf = (branches) => Object.fromEntries(branches.map((b) => [b.id, Number(b.printPrice) || 0]));
 
 const branchNameOf = (branches, id) => {
   const b = branches.find((x) => x.id === id);
@@ -58,9 +63,10 @@ function EventForm({ initial, events, branches, onCancel, onSaved }) {
   return (
     <ModalForm title={initial ? 'Ubah event' : 'Event baru'} subtitle="Satu cabang hanya bisa dipakai satu event pada satu hari." onSubmit={submit} onCancel={onCancel} busy={busy} error={error}>
       <Field label="Nama event" value={name} onChange={(e) => setName(e.target.value)} placeholder="mis. Pesta Niaga 2026" />
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <DateInput label="Tanggal mulai" value={startDate} onChange={(d) => { setStartDate(d); if (!endDate || endDate < d) setEndDate(d); }} />
-        <DateInput label="Tanggal selesai" value={endDate} onChange={setEndDate} min={startDate || undefined} />
+      {/* Kalender tampil di dalam alur form (inline), bukan popover melayang, agar tidak terpotong area gulir modal. */}
+      <div className="space-y-4">
+        <DateInput inline label="Tanggal mulai" value={startDate} onChange={(d) => { setStartDate(d); if (!endDate || endDate < d) setEndDate(d); }} />
+        <DateInput inline label="Tanggal selesai" value={endDate} onChange={setEndDate} min={startDate || undefined} />
       </div>
       <fieldset>
         <legend className="text-sm font-semibold text-ink-900 mb-2">Cabang yang dipakai</legend>
@@ -102,27 +108,42 @@ function EventDetail({ event, branches, onBack }) {
     [event]
   );
   const rows = useMemo(() => data?.rows || [], [data]);
-  const summary = useMemo(() => summarizeTransactions(rows), [rows]);
+  const printPrices = useMemo(() => printPricesOf(branches), [branches]);
+  const summary = useMemo(() => summarizeTransactions(rows, printPrices), [rows, printPrices]);
   const perDay = useMemo(() => {
     if (day) return [];
-    return eventDays(event.startDate, event.endDate).map((d) => ({ day: d, ...summarizeTransactions(rows.filter((r) => r._day === d)) }));
-  }, [rows, day, event]);
+    return eventDays(event.startDate, event.endDate).map((d) => ({ day: d, ...summarizeTransactions(rows.filter((r) => r._day === d), printPrices) }));
+  }, [rows, day, event, printPrices]);
 
-  const exportCsv = () => {
-    const slug = event.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'event';
-    downloadTextFile(
-      `event-${slug}-${day || 'semua'}.csv`,
-      toCsv(rows, [
-        { header: 'Nomor Pesanan', value: (t) => t.orderNumber },
-        { header: 'Tanggal', value: (t) => t._day },
-        { header: 'Waktu', value: (t) => t.createdAt },
-        { header: 'Cabang', value: (t) => t.branchInformationName },
-        { header: 'Jenis', value: (t) => TYPE_LABEL[t.type] || t.type },
-        { header: 'Harga', value: (t) => Number(t.price) || 0 },
-        { header: 'Status', value: (t) => STATUS_LABEL[t.paymentStatus] || t.paymentStatus },
-      ])
-    );
-    toast.success(`${rows.length} transaksi diekspor`);
+  const [exporting, setExporting] = useState(false);
+  const exportPdf = async () => {
+    setExporting(true);
+    try {
+      let company = {};
+      try {
+        const { data: row } = await supabase.from('settings').select('value').eq('key', SITE_PROFILE_KEY).maybeSingle();
+        company = normalizeProfile(row?.value);
+      } catch {
+        // profil opsional; kop memakai nama bawaan
+      }
+      const { buildEventReportPdf } = await import('@/lib/photoboxEventReport');
+      await buildEventReportPdf({
+        event,
+        branchNames: event.branchIds.map((id) => branchNameOf(branches, id)),
+        days: eventDays(event.startDate, event.endDate),
+        day,
+        rows,
+        printPrices,
+        truncated: Boolean(data?.truncated),
+        company,
+        logo: MEMORIBOX_LOGO_BASE64,
+      });
+      toast.success('Laporan PDF diunduh');
+    } catch {
+      toast.error('Laporan PDF gagal dibuat');
+    } finally {
+      setExporting(false);
+    }
   };
 
   const columns = [
@@ -130,6 +151,7 @@ function EventDetail({ event, branches, onBack }) {
     { key: 'branch', header: 'Cabang', render: (t) => t.branchInformationName },
     { key: 'type', header: 'Jenis', render: (t) => TYPE_LABEL[t.type] || t.type },
     { key: 'price', header: 'Harga', className: 'text-right', render: (t) => <span className="font-bold">{formatRupiah(t.price)}</span> },
+    { key: 'paper', header: 'Lembar', className: 'text-right', render: (t) => paperOf(t, printPrices) },
     { key: 'status', header: 'Status', render: (t) => <Badge variant={t.paymentStatus === 'SUCCESS' ? 'success' : 'neutral'} size="sm">{STATUS_LABEL[t.paymentStatus] || t.paymentStatus}</Badge> },
   ];
 
@@ -139,7 +161,7 @@ function EventDetail({ event, branches, onBack }) {
         title={event.name}
         subtitle={`${periodLabel(event)} · ${event.branchIds.map((id) => branchNameOf(branches, id)).join(', ')}`}
         onBack={onBack}
-        actions={<Btn variant="secondary" icon={FiDownload} onClick={exportCsv} disabled={!rows.length}>Ekspor CSV</Btn>}
+        actions={<Btn variant="primary" icon={FiDownload} onClick={exportPdf} loading={exporting} disabled={!data}>Unduh laporan PDF</Btn>}
       />
       <div className="max-w-xs">
         <CustomListbox options={dayOptions} value={day} onChange={setDay} />
@@ -158,7 +180,7 @@ function EventDetail({ event, branches, onBack }) {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <StatTile icon={FiDollarSign} label="Pendapatan" value={formatRupiah(summary.revenue)} />
             <StatTile icon={FiShoppingBag} label="Transaksi berhasil" value={summary.count} />
-            <StatTile icon={FiFileText} label="Kertas terpakai" value={summary.paper} hint="lembar (1 transaksi = 1 lembar)" />
+            <StatTile icon={FiFileText} label="Kertas terpakai" value={summary.paper} hint="lembar, termasuk cetak tambahan" />
           </div>
           {!day && (
             <Section title="Per hari" flush>
@@ -179,6 +201,7 @@ function EventDetail({ event, branches, onBack }) {
               columns={columns}
               rows={rows}
               rowKey={(t) => `${t._day}-${t.id}`}
+              maxHeight="32rem"
               renderCard={(t) => (
                 <div className="p-3 text-sm">
                   <p className="font-bold truncate">{t.orderNumber}</p>
@@ -202,11 +225,12 @@ export default function AdminPhotoboxEvents() {
   const [stats, setStats] = useState({}); // id -> { summary } | { failed: true }
   const [selected, setSelected] = useState(null);
 
-  const loadStats = useCallback(async (list) => {
+  const loadStats = useCallback(async (list, branchList) => {
+    const printPrices = printPricesOf(branchList);
     await mapLimit(list, 2, async (ev) => {
       try {
         const { rows } = await fetchEventTransactions({ event: ev });
-        setStats((s) => ({ ...s, [ev.id]: { summary: summarizeTransactions(rows) } }));
+        setStats((s) => ({ ...s, [ev.id]: { summary: summarizeTransactions(rows, printPrices) } }));
       } catch {
         setStats((s) => ({ ...s, [ev.id]: { failed: true } }));
       }
@@ -224,7 +248,7 @@ export default function AdminPhotoboxEvents() {
         setError('');
         setEvents(list);
         setBranches(branchList);
-        loadStats(list);
+        loadStats(list, branchList);
       })
       .catch((err) => !ignore && setError(err?.message || 'Daftar event tidak dapat dimuat.'));
     return () => {
@@ -300,7 +324,8 @@ export default function AdminPhotoboxEvents() {
                     <IconButton icon={FiTrash2} label="Hapus event" tone="danger" onClick={() => remove(ev)} />
                   </div>
                 </div>
-                <button type="button" onClick={() => setSelected(ev)} className="w-full grid grid-cols-3 gap-2 text-left pt-3 border-t border-line cursor-pointer">
+                <div className="flex items-end gap-3 pt-3 border-t border-line">
+                <button type="button" onClick={() => setSelected(ev)} className="flex-1 min-w-0 grid grid-cols-3 gap-2 text-left cursor-pointer">
                   {[['Pendapatan', st?.summary && formatRupiah(st.summary.revenue)], ['Transaksi', st?.summary?.count], ['Kertas', st?.summary && `${st.summary.paper} lembar`]].map(([label, value]) => (
                     <span key={label} className="min-w-0">
                       <span className="block text-xs text-ink-500">{label}</span>
@@ -308,6 +333,8 @@ export default function AdminPhotoboxEvents() {
                     </span>
                   ))}
                 </button>
+                <Btn variant="secondary" icon={FiEye} onClick={() => setSelected(ev)} className="shrink-0">Detail</Btn>
+                </div>
               </li>
             );
           })}

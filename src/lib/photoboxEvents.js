@@ -41,14 +41,72 @@ export function validateEvent(draft, others = []) {
   return { ok: true, error: '' };
 }
 
-/** Ringkasan transaksi: hanya yang berstatus SUCCESS; satu transaksi dihitung satu lembar kertas. */
-export function summarizeTransactions(txs) {
+/**
+ * Lembar kertas satu transaksi. Transaksi belum lunas = 0. Foto = 1 lembar. Cetak tambahan = harga dibagi harga cetak
+ * cabang (API tidak mengirim jumlah cetak), minimal 1; bila harga cetak cabang tidak diketahui dihitung 1.
+ * `printPrices`: { [branchId]: harga cetak }. Baris perlu membawa `_branchId` (diisi fetchEventTransactions).
+ */
+export function paperOf(tx, printPrices = {}) {
+  if (tx.paymentStatus !== 'SUCCESS') return 0;
+  if (tx.type !== 'ADDITIONAL_PRINT') return 1;
+  const unit = Number(printPrices[tx._branchId]) || 0;
+  const price = Number(tx.price) || 0;
+  return unit > 0 ? Math.max(1, Math.round(price / unit)) : 1;
+}
+
+/** Ringkasan transaksi: hanya yang berstatus SUCCESS dihitung; `count` = jumlah transaksi, `paper` = jumlah lembar. */
+export function summarizeTransactions(txs, printPrices = {}) {
   let revenue = 0;
   let count = 0;
+  let paper = 0;
   for (const t of txs || []) {
     if (t.paymentStatus !== 'SUCCESS') continue;
     revenue += Number(t.price) || 0;
     count += 1;
+    paper += paperOf(t, printPrices);
   }
-  return { revenue, count, paper: count };
+  return { revenue, count, paper };
+}
+
+const emptyBucket = () => ({ revenue: 0, count: 0, photoCount: 0, printCount: 0, printSheets: 0, paper: 0, unpaid: 0 });
+
+const addTo = (bucket, tx, printPrices) => {
+  if (tx.paymentStatus !== 'SUCCESS') {
+    bucket.unpaid += 1;
+    return;
+  }
+  const sheets = paperOf(tx, printPrices);
+  bucket.revenue += Number(tx.price) || 0;
+  bucket.count += 1;
+  bucket.paper += sheets;
+  if (tx.type === 'ADDITIONAL_PRINT') {
+    bucket.printCount += 1;
+    bucket.printSheets += sheets;
+  } else {
+    bucket.photoCount += 1;
+  }
+};
+
+/**
+ * Rincian untuk laporan event: total, per hari (semua tanggal di `days`, termasuk yang kosong), dan per cabang
+ * (pendapatan terbesar dulu). `photoCount` = transaksi foto, `printCount` = transaksi cetak tambahan,
+ * `printSheets` = lembar dari cetak tambahan, `paper` = seluruh lembar, `unpaid` = transaksi yang belum lunas.
+ */
+export function reportBreakdown(rows, days, printPrices = {}) {
+  const total = emptyBucket();
+  const dayMap = new Map(days.map((d) => [d, { day: d, ...emptyBucket() }]));
+  const branchMap = new Map();
+  for (const tx of rows || []) {
+    addTo(total, tx, printPrices);
+    if (dayMap.has(tx._day)) addTo(dayMap.get(tx._day), tx, printPrices);
+    if (!branchMap.has(tx._branchId)) {
+      branchMap.set(tx._branchId, { branchId: tx._branchId, name: tx.branchInformationName || `Cabang #${tx._branchId}`, ...emptyBucket() });
+    }
+    addTo(branchMap.get(tx._branchId), tx, printPrices);
+  }
+  return {
+    total,
+    perDay: [...dayMap.values()],
+    perBranch: [...branchMap.values()].sort((a, b) => b.revenue - a.revenue),
+  };
 }

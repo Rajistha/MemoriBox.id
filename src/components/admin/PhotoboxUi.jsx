@@ -107,12 +107,15 @@ export function Section({ title, description, action, children, className = '', 
 }
 
 /** Tabel data untuk layar lebar; di layar sempit tiap baris tampil sebagai kartu lewat `renderCard`. */
-export function DataTable({ columns, rows, rowKey, onRowClick, renderCard, rowActions }) {
+export function DataTable({ columns, rows, rowKey, onRowClick, renderCard, rowActions, maxHeight }) {
   return (
     <>
-      <div className="hidden md:block bg-white border border-line rounded-xl overflow-hidden">
+      <div
+        className={`hidden md:block bg-white border border-line rounded-xl ${maxHeight ? 'overflow-auto' : 'overflow-hidden'}`}
+        style={maxHeight ? { maxHeight } : undefined}
+      >
         <table className="w-full text-sm">
-          <thead className="bg-bg text-left">
+          <thead className={`bg-bg text-left ${maxHeight ? 'sticky top-0 z-10' : ''}`}>
             <tr>
               {columns.map((c) => (
                 <th key={c.key} scope="col" className={`px-4 py-2.5 text-xs font-bold text-ink-500 uppercase tracking-wide ${c.className || ''}`}>{c.header}</th>
@@ -136,7 +139,7 @@ export function DataTable({ columns, rows, rowKey, onRowClick, renderCard, rowAc
           </tbody>
         </table>
       </div>
-      <ul className="md:hidden space-y-2">
+      <ul className={`md:hidden space-y-2 ${maxHeight ? 'overflow-y-auto' : ''}`} style={maxHeight ? { maxHeight } : undefined}>
         {rows.map((row) => (
           <li key={rowKey(row)} className="bg-white border border-line rounded-xl">
             {renderCard(row)}

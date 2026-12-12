@@ -40,14 +40,14 @@ export async function deleteEvent(id) {
 
 /**
  * Transaksi sebuah event dari backend photobox. `day` kosong = semua hari event.
- * Tiap baris diberi `_day` (tanggal). `truncated` true bila satu cabang-hari mencapai batas 1.000 baris.
+ * Tiap baris diberi `_day` (tanggal) dan `_branchId`. `truncated` true bila satu cabang-hari mencapai batas 1.000 baris.
  */
 export async function fetchEventTransactions({ event, day = null, signal }) {
   const days = day ? [day] : eventDays(event.startDate, event.endDate);
   const jobs = days.flatMap((d) => event.branchIds.map((branchId) => ({ day: d, branchId })));
   const parts = await mapLimit(jobs, 4, async ({ day: d, branchId }) => {
     const rows = await fetchAllTransactions({ date: d, branchInformationId: branchId, signal });
-    return rows.map((r) => ({ ...r, _day: d }));
+    return rows.map((r) => ({ ...r, _day: d, _branchId: branchId }));
   });
   return { rows: parts.flat(), truncated: parts.some((p) => p.length >= TX_LIMIT) };
 }

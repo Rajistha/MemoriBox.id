@@ -73,9 +73,8 @@ function RevenueShareSheetBase({ report, calc, company = {}, scale = 1, sheetRef
         {/* STRIP META */}
         <div className="grid grid-cols-3 mt-6 border-y-2 border-ink-900 divide-x divide-line">
           <div className="py-2 pr-3">
-            <Label>{isEvent ? 'Event' : 'Periode'}</Label>
-            {isEvent && <p className="text-xs font-bold mt-0.5">{report.eventName || 'Nama event'}</p>}
-            <p className={`${isEvent ? 'text-[10.5px] text-ink-700' : 'text-xs font-semibold'} mt-0.5`}>{periodText}</p>
+            <Label>{isEvent ? 'Tanggal event' : 'Periode'}</Label>
+            <p className="text-xs font-semibold mt-0.5">{periodText}</p>
           </div>
           <div className="py-2 px-3">
             <Label>Tanggal Terbit</Label>
@@ -102,8 +101,8 @@ function RevenueShareSheetBase({ report, calc, company = {}, scale = 1, sheetRef
             ))}
           </div>
           <div>
-            <Label>Booth</Label>
-            <h3 className="text-[15px] font-bold leading-snug mt-1">{boothText}</h3>
+            <Label>{isEvent ? 'Event' : 'Booth'}</Label>
+            <h3 className="text-[15px] font-bold leading-snug mt-1">{isEvent ? report.eventName || '-' : boothText}</h3>
             <p className="text-[11px] text-ink-700 mt-1">
               Total {report.trx} transaksi {isEvent ? 'selama' : 'pada'} {periodText}
             </p>
@@ -130,7 +129,7 @@ function RevenueShareSheetBase({ report, calc, company = {}, scale = 1, sheetRef
           <tbody className="text-xs">
             <tr className="border-b border-line">
               <td className="py-2.5 px-3">
-                <p className="font-bold text-[13px]">Pemasukan booth</p>
+                <p className="font-bold text-[13px]">{isEvent ? 'Pemasukan event' : 'Pemasukan booth'}</p>
                 <p className="text-[10.5px] text-ink-700 mt-0.5">{report.trx} transaksi</p>
               </td>
               <td className="py-2.5 px-3 text-right font-mono font-bold">{formatRupiah(calc.income)}</td>
