@@ -40,6 +40,7 @@ export async function buildEventReportPdf({ event, days, day, rows, printPrices,
   const H = doc.internal.pageSize.getHeight();
   const M = 14;
   const CW = W - M * 2;
+  const brand = !company.name || /^memoribox$/i.test(company.name.trim()) ? 'MemoriBox.id' : company.name;
   const shownDays = day ? [day] : days;
   const data = reportBreakdown(rows, shownDays, printPrices);
   const t = data.total;
@@ -61,7 +62,7 @@ export async function buildEventReportPdf({ event, days, day, rows, printPrices,
   }
   doc.setTextColor(...INK);
   doc.setFont('helvetica', 'bold').setFontSize(11);
-  doc.text(company.name || 'MemoriBox.id', W - M, 15, { align: 'right' });
+  doc.text(brand, W - M, 15, { align: 'right' });
   doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(...INK_SOFT);
   const contact = [company.phoneDisplay || (company.whatsapp ? `+${company.whatsapp}` : ''), company.email].filter(Boolean).join('  |  ');
   const headLines = [company.address, contact].filter(Boolean);
@@ -209,7 +210,7 @@ export async function buildEventReportPdf({ event, days, day, rows, printPrices,
     doc.setPage(p);
     doc.setDrawColor(...LINE).setLineWidth(0.3).line(M, H - 11, W - M, H - 11);
     doc.setFont('helvetica', 'normal').setFontSize(7).setTextColor(...INK_SOFT);
-    doc.text(`${company.name || 'MemoriBox.id'}  |  Laporan Event: ${event.name}`, M, H - 7, { maxWidth: CW - 30 });
+    doc.text(`${brand}  |  Laporan Event: ${event.name}`, M, H - 7, { maxWidth: CW - 30 });
     doc.text(`Halaman ${p} dari ${pages}`, W - M, H - 7, { align: 'right' });
   }
 
