@@ -99,6 +99,7 @@ export const PHOTOBOX_NAV_SECTIONS = [
       { id: 'photobox', label: 'Ringkasan', icon: FiBarChart2 },
       { id: 'cabang', label: 'Cabang', icon: FiGrid },
       { id: 'transaksi', label: 'Transaksi', icon: FiList },
+      { id: 'event', label: 'Event', icon: FiCalendar },
       { id: 'laporan', label: 'Laporan', icon: FiTrendingUp },
       { id: 'analisis', label: 'Analisis', icon: FiActivity },
     ],

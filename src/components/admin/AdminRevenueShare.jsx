@@ -7,6 +7,7 @@ import {
 } from 'react-icons/fi';
 import { formatRupiah } from '@/lib/utils';
 import { fetchAllBranches, photoboxApi, mapLimit } from '@/lib/photobox';
+import { listEvents } from '@/lib/photoboxEventData';
 import { todayString, formatThousand, parseRawNumber } from '@/lib/invoiceUtils';
 import {
   periodOptions, currentPeriod, generateReportNumber, computeShare, emptyPartner, emptyCost, newId,
@@ -58,6 +59,7 @@ const emptyForm = (reports = []) => {
     issueDate: todayString(),
     mode: 'month',
     period,
+    eventId: null,
     eventName: '',
     dateFrom: '',
     dateTo: '',
@@ -80,6 +82,7 @@ const reportToForm = (r) => ({
   issueDate: r.issueDate || todayString(),
   mode: r.mode === 'event' ? 'event' : 'month',
   period: r.period || currentPeriod(),
+  eventId: r.eventId || null,
   eventName: r.eventName || '',
   dateFrom: r.dateFrom || '',
   dateTo: r.dateTo || '',
@@ -103,6 +106,7 @@ const formToReport = (form) => ({
   issueDate: form.issueDate,
   mode: form.mode,
   period: form.period,
+  eventId: form.eventId,
   eventName: form.eventName,
   dateFrom: form.dateFrom,
   dateTo: form.dateTo,
@@ -300,10 +304,14 @@ export default function AdminRevenueShare() {
   const lockedRef = useRef(''); // kunci cabang|periode yang angkanya dimuat dari laporan tersimpan
   const sheetRef = useRef(null);
 
+  const [savedEvents, setSavedEvents] = useState([]);
+  const [eventError, setEventError] = useState('');
+
   const branchKey = form.branches.map((b) => b.id).join(',');
   const isEvent = form.mode === 'event';
   const eventDays = useMemo(() => (isEvent ? eventDates(form.dateFrom, form.dateTo) : []), [isEvent, form.dateFrom, form.dateTo]);
   const dayKey = eventDays.join(',');
+  const legacyEvent = isEvent && !form.eventId && Boolean(form.eventName); // laporan event lama yang diketik manual
   // Kunci sumber pemasukan: bulan (mode bulanan) atau rentang tanggal (mode event).
   const sourceKey = isEvent ? `event:${dayKey}` : form.period;
 
@@ -334,6 +342,10 @@ export default function AdminRevenueShare() {
         // profil opsional; lembar memakai nama bawaan
       }
     })();
+
+    listEvents()
+      .then((list) => !ignore && setSavedEvents(list))
+      .catch((err) => !ignore && setEventError(err?.message || 'Daftar event tidak dapat dimuat.'));
 
     const controller = new AbortController();
     fetchAllBranches(controller.signal)
@@ -391,16 +403,27 @@ export default function AdminRevenueShare() {
   const switchMode = (mode) =>
     setForm((f) => {
       if (f.mode === mode) return f;
-      const number = f.id ? f.number : generateReportNumber(mode === 'event' ? f.dateFrom.replace(/-/g, '') || todayString() : f.period, reports, mode);
-      return { ...f, mode, number, income: '', trx: 0 };
+      const number = f.id ? f.number : generateReportNumber(mode === 'event' ? todayString().replace(/-/g, '') : f.period, reports, mode);
+      // Dasar perhitungan hanya booth ATAU event: pilihan milik mode sebelumnya dilepas.
+      return { ...f, mode, number, income: '', trx: 0, branches: [], eventId: null, eventName: '', dateFrom: '', dateTo: '' };
     });
-  const changeDateFrom = (d) =>
-    setForm((f) => {
-      if (!d) return f;
-      const dateTo = !f.dateTo || f.dateTo < d ? d : f.dateTo;
-      const number = f.id ? f.number : generateReportNumber(d, reports, 'event');
-      return { ...f, dateFrom: d, dateTo, number };
-    });
+
+  // Mode event: booth, nama, dan tanggal diambil dari event tersimpan (menu Photobox > Event).
+  const selectEvent = (id) => {
+    const ev = savedEvents.find((x) => x.id === id);
+    if (!ev) return;
+    setForm((f) => ({
+      ...f,
+      eventId: ev.id,
+      eventName: ev.name,
+      dateFrom: ev.startDate,
+      dateTo: ev.endDate,
+      branches: ev.branchIds.map((bid) => ({ id: bid, name: branches.find((b) => b.id === bid)?.account?.name || `Cabang #${bid}` })),
+      number: f.id ? f.number : generateReportNumber(ev.startDate, reports, 'event'),
+      income: '',
+      trx: 0,
+    }));
+  };
   const updatePartner = (id, changes) =>
     setForm((f) => ({ ...f, partners: f.partners.map((p) => (p.id === id ? { ...p, ...changes } : p)) }));
   const updateCost = (id, changes) =>
@@ -411,6 +434,11 @@ export default function AdminRevenueShare() {
   const company = profile || {};
   const dirty = !loading && baseline !== '' && JSON.stringify(form) !== baseline;
   useUnsavedGuard(dirty);
+
+  const eventOptions = useMemo(
+    () => savedEvents.map((e) => ({ value: e.id, label: `${e.name} · ${e.startDate === e.endDate ? e.startDate : `${e.startDate} s/d ${e.endDate}`}` })),
+    [savedEvents]
+  );
 
   const branchOptions = useMemo(
     () =>
@@ -482,8 +510,7 @@ export default function AdminRevenueShare() {
 
   const validate = () => {
     if (isEvent) {
-      if (!form.eventName.trim()) return 'Isi nama event terlebih dahulu.';
-      if (!form.dateFrom || !form.dateTo) return 'Pilih tanggal mulai dan selesai event.';
+      if (!form.eventId && !legacyEvent) return 'Pilih event terlebih dahulu.';
       if (!eventDays.length) return `Rentang tanggal event tidak valid (maksimal ${MAX_EVENT_DAYS} hari).`;
     }
     if (!form.partners.some((p) => p.name.trim())) return 'Isi nama mitra terlebih dahulu.';
@@ -705,6 +732,28 @@ export default function AdminRevenueShare() {
           <Block>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
+                {isEvent ? (
+                  <>
+                <Label>Event</Label>
+                {legacyEvent ? (
+                  <div className="rounded-lg border border-line bg-bg px-3 py-2 text-sm">
+                    <p className="font-semibold text-ink-900">{form.eventName}</p>
+                    <p className="text-xs text-ink-500">{form.dateFrom} s/d {form.dateTo} · Event tidak terhubung ke daftar Event</p>
+                  </div>
+                ) : (
+                  <CustomListbox
+                    options={eventOptions}
+                    value={form.eventId || ''}
+                    placeholder={savedEvents.length || !eventError ? 'Pilih event' : 'Daftar event gagal dimuat'}
+                    onChange={selectEvent}
+                  />
+                )}
+                {eventError && <p className="text-xs text-danger mt-1.5">{eventError} Pemasukan bisa diisi manual.</p>}
+                {!eventError && savedEvents.length === 0 && <p className="text-xs text-ink-500 mt-1.5">Belum ada event. Buat dulu di menu Photobox &gt; Event.</p>}
+                {form.eventId && <p className="text-xs text-ink-500 mt-1.5">{form.branches.map((b) => b.name).join(', ')} · {eventDays.length} hari</p>}
+                  </>
+                ) : (
+                  <>
                 <Label>Booth</Label>
                 <div className="flex flex-wrap items-center gap-2">
                   {form.branches.map((b) => (
@@ -733,6 +782,8 @@ export default function AdminRevenueShare() {
                   </div>
                 </div>
                 {branchError && <p className="text-xs text-danger mt-1.5">{branchError} Pemasukan bisa diisi manual.</p>}
+                  </>
+                )}
               </div>
               <div>
                 <Label>Jenis laporan</Label>
@@ -748,25 +799,6 @@ export default function AdminRevenueShare() {
                 )}
               </div>
             </div>
-            {isEvent && (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4">
-                <Field label="Nama event" value={form.eventName} onChange={(e) => patch({ eventName: e.target.value })} placeholder="mis. Pernikahan Rani & Dimas" />
-                <DateInput label="Tanggal mulai" value={form.dateFrom} onChange={changeDateFrom} />
-                <DateInput
-                  label="Tanggal selesai"
-                  value={form.dateTo}
-                  onChange={(d) => d && patch({ dateTo: d })}
-                  min={form.dateFrom || undefined}
-                  helper={
-                    form.dateFrom && form.dateTo && !eventDays.length
-                      ? `Maksimal ${MAX_EVENT_DAYS} hari.`
-                      : eventDays.length
-                        ? `${eventDays.length} hari`
-                        : undefined
-                  }
-                />
-              </div>
-            )}
           </Block>
 
           <Block title="Mitra dapat berapa persen?">

@@ -43,6 +43,7 @@ const AdminPhotoboxDashboard = load(() => import('@/components/admin/AdminPhotob
 const AdminPhotoboxBranches = load(() => import('@/components/admin/AdminPhotoboxBranches'));
 const AdminPhotoboxAnalytics = load(() => import('@/components/admin/AdminPhotoboxAnalytics'));
 const AdminPhotoboxReports = load(() => import('@/components/admin/AdminPhotoboxReports'));
+const AdminPhotoboxEvents = load(() => import('@/components/admin/AdminPhotoboxEvents'));
 const AdminServerApps = load(() => import('@/components/admin/AdminServerApps'));
 const AdminPhotoboxVouchers = load(() => import('@/components/admin/AdminPhotoboxVouchers'));
 const AdminPhotoboxAssets = load(() => import('@/components/admin/AdminPhotoboxAssets'));
@@ -74,13 +75,13 @@ const SLUG_TAB = {
   invoices: 'finance_invoice',
   documents: 'finance_invoice',
 };
-const KNOWN_TABS = ['schedule', 'gallery', 'reviews', 'logos', 'offline', 'popup', 'promo', 'profil', 'pricelist', 'links', 'short', 'queue', 'sesi', 'usage', 'serverapp', 'photobox', 'cabang', 'transaksi', 'laporan', 'analisis', 'template', 'sticker', 'splash', 'voucher', 'bagihasil'];
+const KNOWN_TABS = ['schedule', 'gallery', 'reviews', 'logos', 'offline', 'popup', 'promo', 'profil', 'pricelist', 'links', 'short', 'queue', 'sesi', 'usage', 'serverapp', 'photobox', 'cabang', 'transaksi', 'event', 'laporan', 'analisis', 'template', 'sticker', 'splash', 'voucher', 'bagihasil'];
 
 // Tab lama yang sudah memakai kepala halaman sendiri (PageHeader di dalam komponennya).
 // Dashboard memakai sapaan sebagai kepala halamannya sendiri (satu baris), jadi tidak ada judul panel di atasnya.
 const OWN_HEADER_TABS = ['dashboard', 'queue', 'sesi', 'short', 'reviews', 'logos', 'gallery', 'schedule', 'offline', 'popup', 'promo', 'links'];
 
-const PHOTOBOX_TABS = ['serverapp', 'photobox', 'cabang', 'transaksi', 'laporan', 'analisis', 'template', 'sticker', 'splash', 'voucher'];
+const PHOTOBOX_TABS = ['serverapp', 'photobox', 'cabang', 'transaksi', 'event', 'laporan', 'analisis', 'template', 'sticker', 'splash', 'voucher'];
 
 const SUBTITLES = {
   schedule: 'Atur jadwal acara dan ketersediaan tanggal.',
@@ -213,6 +214,7 @@ export default function AdminPanel() {
     if (activeTab === 'photobox') return 'Photobox';
     if (activeTab === 'cabang') return 'Cabang Photobox';
     if (activeTab === 'transaksi') return 'Transaksi Photobox';
+    if (activeTab === 'event') return 'Event Photobox';
     if (activeTab === 'laporan') return 'Laporan Photobox';
     if (activeTab === 'analisis') return 'Analisis Photobox';
     if (activeTab === 'template') return 'Template Photobox';
@@ -356,6 +358,7 @@ export default function AdminPanel() {
             {activeTab === 'photobox' && <AdminPhotoboxDashboard />}
             {activeTab === 'cabang' && <AdminPhotoboxBranches />}
             {activeTab === 'transaksi' && <AdminPhotoboxTransactions />}
+            {activeTab === 'event' && <AdminPhotoboxEvents />}
             {activeTab === 'laporan' && <AdminPhotoboxReports />}
             {activeTab === 'analisis' && <AdminPhotoboxAnalytics />}
             {activeTab === 'template' && <AdminPhotoboxTemplates />}

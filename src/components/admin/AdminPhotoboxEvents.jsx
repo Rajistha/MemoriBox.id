@@ -1,0 +1,318 @@
+'use client';
+
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import toast from 'react-hot-toast';
+import { FiPlus, FiEdit2, FiTrash2, FiCalendar, FiDollarSign, FiShoppingBag, FiFileText, FiDownload } from 'react-icons/fi';
+import { formatRupiah } from '@/lib/utils';
+import { toCsv, downloadTextFile } from '@/lib/csv';
+import { fetchAllBranches, mapLimit } from '@/lib/photobox';
+import { listEvents, saveEvent, deleteEvent, fetchEventTransactions } from '@/lib/photoboxEventData';
+import { eventDays, validateEvent, summarizeTransactions } from '@/lib/photoboxEvents';
+import { useModal } from '@/components/ui/ModalProvider';
+import CustomListbox from '@/components/ui/CustomListbox';
+import Badge from '@/components/ui/Badge';
+import ErrorState from '@/components/ui/ErrorState';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { PageHeader, StatTile, DataTable, EmptyBlock, DateInput, Field, Btn, IconButton, ModalForm, FormError, Section } from '@/components/admin/PhotoboxUi';
+
+const STATUS_LABEL = { SUCCESS: 'Berhasil', PENDING: 'Menunggu', EXPIRED: 'Kedaluwarsa', CANCELED: 'Dibatalkan', FAILURE: 'Gagal' };
+const TYPE_LABEL = { PHOTO_BOX: 'Foto', ADDITIONAL_PRINT: 'Cetak tambahan' };
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const dayLabel = (ymd) => {
+  const [y, m, d] = String(ymd).split('-');
+  return `${Number(d)} ${MONTHS[Number(m) - 1]} ${y}`;
+};
+const periodLabel = (e) => (e.startDate === e.endDate ? dayLabel(e.startDate) : `${dayLabel(e.startDate)} – ${dayLabel(e.endDate)}`);
+
+const branchNameOf = (branches, id) => {
+  const b = branches.find((x) => x.id === id);
+  return b?.account?.name || `Cabang #${id}`;
+};
+
+function EventForm({ initial, events, branches, onCancel, onSaved }) {
+  const [name, setName] = useState(initial?.name || '');
+  const [branchIds, setBranchIds] = useState(initial?.branchIds || []);
+  const [startDate, setStartDate] = useState(initial?.startDate || '');
+  const [endDate, setEndDate] = useState(initial?.endDate || '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const toggle = (id) => setBranchIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
+
+  const submit = async (e) => {
+    e.preventDefault();
+    const draft = { id: initial?.id, name, branchIds, startDate, endDate };
+    const check = validateEvent(draft, events);
+    if (!check.ok) return setError(check.error);
+    setBusy(true);
+    setError('');
+    try {
+      onSaved(await saveEvent(draft));
+    } catch (err) {
+      setError(err?.message || 'Event gagal disimpan.');
+      setBusy(false);
+    }
+  };
+
+  return (
+    <ModalForm title={initial ? 'Ubah event' : 'Event baru'} subtitle="Satu cabang hanya bisa dipakai satu event pada satu hari." onSubmit={submit} onCancel={onCancel} busy={busy} error={error}>
+      <Field label="Nama event" value={name} onChange={(e) => setName(e.target.value)} placeholder="mis. Pesta Niaga 2026" />
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <DateInput label="Tanggal mulai" value={startDate} onChange={(d) => { setStartDate(d); if (!endDate || endDate < d) setEndDate(d); }} />
+        <DateInput label="Tanggal selesai" value={endDate} onChange={setEndDate} min={startDate || undefined} />
+      </div>
+      <fieldset>
+        <legend className="text-sm font-semibold text-ink-900 mb-2">Cabang yang dipakai</legend>
+        <div className="max-h-48 overflow-y-auto space-y-1 border border-line rounded-lg p-2">
+          {branches.length === 0 && <p className="text-xs text-ink-500 p-2">Daftar cabang belum termuat.</p>}
+          {branches.map((b) => (
+            <label key={b.id} className="flex items-center gap-2 px-2 py-2 rounded-md hover:bg-bg cursor-pointer text-sm">
+              <input type="checkbox" checked={branchIds.includes(b.id)} onChange={() => toggle(b.id)} className="size-4 accent-yellow-500" />
+              <span className="truncate">{b.account?.name || `Cabang #${b.id}`}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+    </ModalForm>
+  );
+}
+
+function EventDetail({ event, branches, onBack }) {
+  const [day, setDay] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
+  const [result, setResult] = useState({ key: '', data: null, error: '' });
+  const key = `${event.id}|${day}|${reloadKey}`;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchEventTransactions({ event, day: day || null, signal: controller.signal })
+      .then((data) => setResult({ key, data, error: '' }))
+      .catch((err) => err?.name !== 'AbortError' && setResult({ key, data: null, error: err?.message || 'Transaksi event tidak dapat dimuat.' }));
+    return () => controller.abort();
+  }, [event, day, key]);
+
+  // Hasil milik pilihan hari/muat-ulang sebelumnya dianggap belum ada (tampil skeleton).
+  const current = result.key === key ? result : null;
+  const data = current?.data || null;
+  const error = current?.error || '';
+
+  const dayOptions = useMemo(
+    () => [{ value: '', label: 'Semua hari' }, ...eventDays(event.startDate, event.endDate).map((d) => ({ value: d, label: dayLabel(d) }))],
+    [event]
+  );
+  const rows = useMemo(() => data?.rows || [], [data]);
+  const summary = useMemo(() => summarizeTransactions(rows), [rows]);
+  const perDay = useMemo(() => {
+    if (day) return [];
+    return eventDays(event.startDate, event.endDate).map((d) => ({ day: d, ...summarizeTransactions(rows.filter((r) => r._day === d)) }));
+  }, [rows, day, event]);
+
+  const exportCsv = () => {
+    const slug = event.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'event';
+    downloadTextFile(
+      `event-${slug}-${day || 'semua'}.csv`,
+      toCsv(rows, [
+        { header: 'Nomor Pesanan', value: (t) => t.orderNumber },
+        { header: 'Tanggal', value: (t) => t._day },
+        { header: 'Waktu', value: (t) => t.createdAt },
+        { header: 'Cabang', value: (t) => t.branchInformationName },
+        { header: 'Jenis', value: (t) => TYPE_LABEL[t.type] || t.type },
+        { header: 'Harga', value: (t) => Number(t.price) || 0 },
+        { header: 'Status', value: (t) => STATUS_LABEL[t.paymentStatus] || t.paymentStatus },
+      ])
+    );
+    toast.success(`${rows.length} transaksi diekspor`);
+  };
+
+  const columns = [
+    { key: 'order', header: 'Pesanan', render: (t) => <div><p className="font-bold">{t.orderNumber}</p><p className="text-xs text-ink-500">{t.createdAt}</p></div> },
+    { key: 'branch', header: 'Cabang', render: (t) => t.branchInformationName },
+    { key: 'type', header: 'Jenis', render: (t) => TYPE_LABEL[t.type] || t.type },
+    { key: 'price', header: 'Harga', className: 'text-right', render: (t) => <span className="font-bold">{formatRupiah(t.price)}</span> },
+    { key: 'status', header: 'Status', render: (t) => <Badge variant={t.paymentStatus === 'SUCCESS' ? 'success' : 'neutral'} size="sm">{STATUS_LABEL[t.paymentStatus] || t.paymentStatus}</Badge> },
+  ];
+
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        title={event.name}
+        subtitle={`${periodLabel(event)} · ${event.branchIds.map((id) => branchNameOf(branches, id)).join(', ')}`}
+        onBack={onBack}
+        actions={<Btn variant="secondary" icon={FiDownload} onClick={exportCsv} disabled={!rows.length}>Ekspor CSV</Btn>}
+      />
+      <div className="max-w-xs">
+        <CustomListbox options={dayOptions} value={day} onChange={setDay} />
+      </div>
+      {error ? (
+        <ErrorState title="Gagal memuat transaksi event" message={error} onRetry={() => setReloadKey((k) => k + 1)} />
+      ) : !data ? (
+        <Skeleton className="h-28 w-full" />
+      ) : (
+        <>
+          {data.truncated && (
+            <p className="text-sm bg-yellow-50 border border-yellow-200 text-yellow-900 rounded-lg px-3 py-2">
+              Data satu cabang pada satu hari mencapai batas 1.000 transaksi; angka bisa kurang.
+            </p>
+          )}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <StatTile icon={FiDollarSign} label="Pendapatan" value={formatRupiah(summary.revenue)} />
+            <StatTile icon={FiShoppingBag} label="Transaksi berhasil" value={summary.count} />
+            <StatTile icon={FiFileText} label="Kertas terpakai" value={summary.paper} hint="lembar (1 transaksi = 1 lembar)" />
+          </div>
+          {!day && (
+            <Section title="Per hari" flush>
+              <ul className="divide-y divide-line">
+                {perDay.map((p) => (
+                  <li key={p.day} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
+                    <button type="button" className="font-semibold text-ink-900 hover:underline cursor-pointer" onClick={() => setDay(p.day)}>{dayLabel(p.day)}</button>
+                    <span className="text-ink-500 tabular-nums">{p.count} transaksi · {p.paper} lembar · {formatRupiah(p.revenue)}</span>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          )}
+          {rows.length === 0 ? (
+            <EmptyBlock icon={FiShoppingBag} title="Belum ada transaksi" text="Tidak ada transaksi pada cabang dan tanggal event ini." />
+          ) : (
+            <DataTable
+              columns={columns}
+              rows={rows}
+              rowKey={(t) => `${t._day}-${t.id}`}
+              renderCard={(t) => (
+                <div className="p-3 text-sm">
+                  <p className="font-bold truncate">{t.orderNumber}</p>
+                  <p className="text-xs text-ink-500">{t.branchInformationName} · {TYPE_LABEL[t.type] || t.type}</p>
+                  <p className="text-xs text-ink-500">{t.createdAt} · {STATUS_LABEL[t.paymentStatus] || t.paymentStatus} · {formatRupiah(t.price)}</p>
+                </div>
+              )}
+            />
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+export default function AdminPhotoboxEvents() {
+  const { open, confirm } = useModal();
+  const [events, setEvents] = useState(null);
+  const [branches, setBranches] = useState([]);
+  const [error, setError] = useState('');
+  const [stats, setStats] = useState({}); // id -> { summary } | { failed: true }
+  const [selected, setSelected] = useState(null);
+
+  const loadStats = useCallback(async (list) => {
+    await mapLimit(list, 2, async (ev) => {
+      try {
+        const { rows } = await fetchEventTransactions({ event: ev });
+        setStats((s) => ({ ...s, [ev.id]: { summary: summarizeTransactions(rows) } }));
+      } catch {
+        setStats((s) => ({ ...s, [ev.id]: { failed: true } }));
+      }
+    });
+  }, []);
+
+  const [reloadKey, setReloadKey] = useState(0);
+  const load = useCallback(() => setReloadKey((k) => k + 1), []);
+
+  useEffect(() => {
+    let ignore = false;
+    Promise.all([listEvents(), fetchAllBranches().catch(() => [])])
+      .then(([list, branchList]) => {
+        if (ignore) return;
+        setError('');
+        setEvents(list);
+        setBranches(branchList);
+        loadStats(list);
+      })
+      .catch((err) => !ignore && setError(err?.message || 'Daftar event tidak dapat dimuat.'));
+    return () => {
+      ignore = true;
+    };
+  }, [reloadKey, loadStats]);
+
+  const openForm = (initial) =>
+    open(
+      (close) => (
+        <EventForm
+          initial={initial}
+          events={events || []}
+          branches={branches}
+          onCancel={close}
+          onSaved={(saved) => {
+            close();
+            toast.success('Event disimpan');
+            setStats((s) => { const { [saved.id]: _drop, ...rest } = s; return rest; });
+            load();
+          }}
+        />
+      ),
+      { size: 'md' }
+    );
+
+  const remove = async (ev) => {
+    const ok = await confirm({
+      title: `Hapus event "${ev.name}"?`,
+      message: 'Hanya data event yang dihapus. Transaksi photobox dan laporan Bagi Hasil yang sudah tersimpan tidak terpengaruh.',
+      confirmText: 'Hapus event',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    try {
+      await deleteEvent(ev.id);
+      toast.success('Event dihapus');
+      load();
+    } catch (err) {
+      toast.error(err?.message || 'Event gagal dihapus');
+    }
+  };
+
+  if (selected) return <EventDetail event={selected} branches={branches} onBack={() => setSelected(null)} />;
+
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        title="Event Photobox"
+        subtitle="Kelompokkan transaksi per event: pilih cabang dan tanggalnya."
+        actions={<Btn variant="primary" icon={FiPlus} onClick={() => openForm(null)} disabled={!events}>Event baru</Btn>}
+      />
+      {error ? (
+        <ErrorState title="Gagal memuat event" message={error} onRetry={load} />
+      ) : !events ? (
+        <Skeleton className="h-32 w-full" />
+      ) : events.length === 0 ? (
+        <EmptyBlock icon={FiCalendar} title="Belum ada event" text="Buat event untuk melihat omzet dan kertas terpakai per event." />
+      ) : (
+        <ul className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          {events.map((ev) => {
+            const st = stats[ev.id];
+            return (
+              <li key={ev.id} className="bg-white border border-line rounded-xl p-4 space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <button type="button" onClick={() => setSelected(ev)} className="text-left min-w-0 cursor-pointer">
+                    <h3 className="font-heading font-bold text-sm text-ink-900 truncate">{ev.name}</h3>
+                    <p className="text-xs text-ink-500 mt-0.5">{periodLabel(ev)}</p>
+                    <p className="text-xs text-ink-500 truncate">{ev.branchIds.map((id) => branchNameOf(branches, id)).join(', ')}</p>
+                  </button>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <IconButton icon={FiEdit2} label="Ubah event" onClick={() => openForm(ev)} />
+                    <IconButton icon={FiTrash2} label="Hapus event" tone="danger" onClick={() => remove(ev)} />
+                  </div>
+                </div>
+                <button type="button" onClick={() => setSelected(ev)} className="w-full grid grid-cols-3 gap-2 text-left pt-3 border-t border-line cursor-pointer">
+                  {[['Pendapatan', st?.summary && formatRupiah(st.summary.revenue)], ['Transaksi', st?.summary?.count], ['Kertas', st?.summary && `${st.summary.paper} lembar`]].map(([label, value]) => (
+                    <span key={label} className="min-w-0">
+                      <span className="block text-xs text-ink-500">{label}</span>
+                      <span className="block text-sm font-bold text-ink-900 tabular-nums truncate">{st?.failed ? '-' : value ?? '…'}</span>
+                    </span>
+                  ))}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
