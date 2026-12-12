@@ -4,7 +4,7 @@ import React, { memo } from 'react';
 import { MEMORIBOX_LOGO_BASE64 } from '@/assets/logoBase64';
 import { formatRupiah } from '@/lib/utils';
 import { formatDateIndo } from '@/lib/invoiceUtils';
-import { reportPeriodText, eventDates } from '@/lib/revenueShare';
+import { reportPeriodText } from '@/lib/revenueShare';
 import StampMark from '@/components/admin/StampMark';
 
 const Label = ({ children }) => (
@@ -24,7 +24,6 @@ function RevenueShareSheetBase({ report, calc, company = {}, scale = 1, sheetRef
   const firstPartner = calc.partners[0];
   const isEvent = report.mode === 'event';
   const periodText = reportPeriodText(report);
-  const eventDayCount = isEvent ? eventDates(report.dateFrom, report.dateTo).length : 0;
 
   return (
     <div
@@ -43,7 +42,7 @@ function RevenueShareSheetBase({ report, calc, company = {}, scale = 1, sheetRef
     >
       <div className="absolute top-0 left-0 right-0 h-2 bg-yellow-500" />
 
-      <div className="relative">
+      <div className="relative flex flex-col" style={{ minHeight: '1043px' }}>
         {/* HEADER */}
         <div className="flex items-start justify-between gap-6">
           <div>
@@ -72,51 +71,36 @@ function RevenueShareSheetBase({ report, calc, company = {}, scale = 1, sheetRef
           </div>
         </div>
 
-        {/* STRIP META */}
-        <div className="grid grid-cols-3 mt-6 border-y-2 border-ink-900 divide-x divide-line">
-          <div className="py-2 pr-3">
-            <Label>{isEvent ? 'Tanggal event' : 'Periode'}</Label>
-            <p className="text-xs font-semibold mt-0.5">{periodText}</p>
-          </div>
-          <div className="py-2 px-3">
-            <Label>Tanggal Terbit</Label>
-            <p className="text-xs font-semibold mt-0.5">{formatDateIndo(report.issueDate)}</p>
-          </div>
-          <div className="py-2 pl-3">
-            <Label>Dihitung Dari</Label>
-            <p className="text-xs font-semibold mt-0.5">{profit ? 'Keuntungan' : 'Total pemasukan'}</p>
-          </div>
-        </div>
-
-        {/* PARA PIHAK */}
-        <div className="grid grid-cols-2 gap-6 mt-5">
-          <div>
+        {/* PARA PIHAK: satu baris informasi tanpa kotak, dipisah garis tipis */}
+        <div className="grid grid-cols-[1.25fr_1.25fr_0.9fr] mt-6 border-y-2 border-ink-900 divide-x divide-line">
+          <div className="py-3 pr-4">
             <Label>Kepada (Mitra)</Label>
-            {calc.partners.length === 0 && <h3 className="text-[15px] font-bold mt-1">Nama mitra</h3>}
+            {calc.partners.length === 0 && <h3 className="text-sm font-bold mt-1">Nama mitra</h3>}
             {calc.partners.map((p) => (
               <div key={p.id} className="mt-1">
-                <h3 className="text-[15px] font-bold leading-snug">{p.name || 'Nama mitra'}</h3>
+                <h3 className="text-sm font-bold leading-snug">{p.name || 'Nama mitra'}</h3>
                 {(p.contact || p.address) && (
-                  <p className="text-[11px] text-ink-700 leading-snug">{[p.contact, p.address].filter(Boolean).join(' · ')}</p>
+                  <p className="text-[10.5px] text-ink-700 leading-snug">{[p.contact, p.address].filter(Boolean).join(' · ')}</p>
                 )}
               </div>
             ))}
           </div>
-          <div>
+          <div className="py-3 px-4">
             <Label>{isEvent ? 'Event' : 'Booth'}</Label>
-            <h3 className="text-[15px] font-bold leading-snug mt-1">{isEvent ? report.eventName || '-' : boothText}</h3>
-            <dl className="mt-2 text-[11px] space-y-0.5">
-              <div className="flex gap-3"><dt className="w-20 text-ink-500">Transaksi</dt><dd className="font-semibold">{report.trx} berhasil</dd></div>
-              {eventDayCount > 0 && <div className="flex gap-3"><dt className="w-20 text-ink-500">Durasi</dt><dd className="font-semibold">{eventDayCount} hari</dd></div>}
-            </dl>
+            <h3 className="text-sm font-bold leading-snug mt-1">{isEvent ? report.eventName || '-' : boothText}</h3>
+            <p className="text-[10.5px] text-ink-700 leading-snug">{periodText}</p>
+          </div>
+          <div className="py-3 pl-4">
+            <Label>Tanggal Terbit</Label>
+            <h3 className="text-sm font-bold leading-snug mt-1">{formatDateIndo(report.issueDate)}</h3>
           </div>
         </div>
 
         {/* SOROTAN */}
-        <div className="mt-6 border-2 border-ink-900 rounded-lg px-5 py-4 flex items-end justify-between gap-4 bg-yellow-50">
+        <div className="mt-6 rounded-lg bg-yellow-50 border-l-[5px] border-yellow-500 px-5 py-4 flex items-center justify-between gap-4">
           <div>
             <Label>{calc.partners.length > 1 ? 'Total Bagian Mitra' : `Bagian Mitra${firstPartner ? ` (${pct(firstPartner.percent)})` : ''}`}</Label>
-            <p className="text-[11px] text-ink-700 mt-1">Jumlah yang dibayarkan MemoriBox.id ke mitra</p>
+            <p className="text-[11px] text-ink-700 mt-1">Dihitung dari {profit ? 'keuntungan' : 'total pemasukan'} · dibayarkan MemoriBox.id ke mitra</p>
           </div>
           <p className="font-mono text-[28px] font-black leading-none">{formatRupiah(calc.partnerTotal)}</p>
         </div>
@@ -199,7 +183,7 @@ function RevenueShareSheetBase({ report, calc, company = {}, scale = 1, sheetRef
         )}
 
         {/* TANDA TANGAN */}
-        <div className="grid grid-cols-2 gap-12 mt-12 text-[11px]">
+        <div className="grid grid-cols-2 gap-12 mt-auto pt-12 text-[11px]">
           <div>
             <Label>Dibuat oleh</Label>
             <div className="h-20 border-b border-ink-900 relative">
