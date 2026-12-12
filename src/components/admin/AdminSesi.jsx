@@ -33,6 +33,7 @@ import {
   SESSION_PRICE,
   eventTotal,
   voucherCount,
+  paperCount,
   eventSharing,
   eventStudioNet,
   isPercentMode,
@@ -279,6 +280,7 @@ export default function AdminSesi() {
             {filteredEvents.map((ev) => {
               const count = ev.session_count ?? (ev.sessions || []).length;
               const gross = eventTotal(ev);
+              const paper = paperCount(ev);
 
               return (
                 <li key={ev.id}>
@@ -295,7 +297,7 @@ export default function AdminSesi() {
                         </span>
                       </div>
                       <p className="text-xs tabular-nums text-ink-500 mt-1 truncate">
-                        {formatDate(ev.date)} • {ev.venue || 'Venue belum diatur'}
+                        {formatDate(ev.date)} • {ev.venue || 'Venue belum diatur'} • {paper} lembar
                       </p>
                     </div>
                     <div className="pt-3 border-t border-line flex items-center justify-between">
@@ -322,6 +324,7 @@ export default function AdminSesi() {
   const isPercent = isPercentMode(selectedEvent);
   const grossTotal = eventTotal(selectedEvent);
   const totalVouchers = voucherCount(selectedEvent);
+  const totalPaper = paperCount(selectedEvent);
   const partnerShareAmount = eventSharing(selectedEvent);
   const studioShareAmount = grossTotal - partnerShareAmount;
 
@@ -374,7 +377,7 @@ export default function AdminSesi() {
       {activeTab === 'sessions' && (
         <div className="space-y-6">
           {/* 4 Financial Metric Cards */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
             <div className="bg-white border border-line rounded-xl p-4">
               <span className="text-xs font-semibold text-ink-500">Total Sesi</span>
               <p className="font-heading font-bold text-2xl text-ink-900 mt-1 tabular-nums">
@@ -383,6 +386,14 @@ export default function AdminSesi() {
               <span className="text-xs tabular-nums text-ink-500">
                 {totalVouchers} Voucher
               </span>
+            </div>
+
+            <div className="bg-white border border-line rounded-xl p-4">
+              <span className="text-xs font-semibold text-ink-500">Kertas Terpakai</span>
+              <p className="font-heading font-bold text-2xl text-ink-900 mt-1 tabular-nums">
+                {totalPaper}
+              </p>
+              <span className="text-xs tabular-nums text-ink-500">lembar cetak</span>
             </div>
 
             <div className="bg-white border border-line rounded-xl p-4">
