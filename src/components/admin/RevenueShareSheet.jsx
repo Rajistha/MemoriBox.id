@@ -4,7 +4,8 @@ import React, { memo } from 'react';
 import { MEMORIBOX_LOGO_BASE64 } from '@/assets/logoBase64';
 import { formatRupiah } from '@/lib/utils';
 import { formatDateIndo } from '@/lib/invoiceUtils';
-import { reportPeriodText } from '@/lib/revenueShare';
+import { reportPeriodText, eventDates } from '@/lib/revenueShare';
+import StampMark from '@/components/admin/StampMark';
 
 const Label = ({ children }) => (
   <span className="text-[9px] uppercase font-bold tracking-[0.14em] text-ink-500 block">{children}</span>
@@ -23,6 +24,7 @@ function RevenueShareSheetBase({ report, calc, company = {}, scale = 1, sheetRef
   const firstPartner = calc.partners[0];
   const isEvent = report.mode === 'event';
   const periodText = reportPeriodText(report);
+  const eventDayCount = isEvent ? eventDates(report.dateFrom, report.dateTo).length : 0;
 
   return (
     <div
@@ -48,7 +50,7 @@ function RevenueShareSheetBase({ report, calc, company = {}, scale = 1, sheetRef
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={MEMORIBOX_LOGO_BASE64} alt="Memoribox" className="h-14 w-auto object-contain" />
             <div className="mt-2.5 text-[11px] text-ink-700 leading-relaxed">
-              <p className="font-bold text-ink-900 text-xs">{company.name || 'MemoriBox'}</p>
+              <p className="font-bold text-ink-900 text-xs">{company.name || 'MemoriBox.id'}</p>
               {company.address && <p>{company.address}</p>}
               {(company.phoneDisplay || company.whatsapp) && (
                 <p>
@@ -103,9 +105,10 @@ function RevenueShareSheetBase({ report, calc, company = {}, scale = 1, sheetRef
           <div>
             <Label>{isEvent ? 'Event' : 'Booth'}</Label>
             <h3 className="text-[15px] font-bold leading-snug mt-1">{isEvent ? report.eventName || '-' : boothText}</h3>
-            <p className="text-[11px] text-ink-700 mt-1">
-              Total {report.trx} transaksi {isEvent ? 'selama' : 'pada'} {periodText}
-            </p>
+            <dl className="mt-2 text-[11px] space-y-0.5">
+              <div className="flex gap-3"><dt className="w-20 text-ink-500">Transaksi</dt><dd className="font-semibold">{report.trx} berhasil</dd></div>
+              {eventDayCount > 0 && <div className="flex gap-3"><dt className="w-20 text-ink-500">Durasi</dt><dd className="font-semibold">{eventDayCount} hari</dd></div>}
+            </dl>
           </div>
         </div>
 
@@ -113,7 +116,7 @@ function RevenueShareSheetBase({ report, calc, company = {}, scale = 1, sheetRef
         <div className="mt-6 border-2 border-ink-900 rounded-lg px-5 py-4 flex items-end justify-between gap-4 bg-yellow-50">
           <div>
             <Label>{calc.partners.length > 1 ? 'Total Bagian Mitra' : `Bagian Mitra${firstPartner ? ` (${pct(firstPartner.percent)})` : ''}`}</Label>
-            <p className="text-[11px] text-ink-700 mt-1">Jumlah yang dibayarkan Memoribox ke mitra</p>
+            <p className="text-[11px] text-ink-700 mt-1">Jumlah yang dibayarkan MemoriBox.id ke mitra</p>
           </div>
           <p className="font-mono text-[28px] font-black leading-none">{formatRupiah(calc.partnerTotal)}</p>
         </div>
@@ -147,7 +150,6 @@ function RevenueShareSheetBase({ report, calc, company = {}, scale = 1, sheetRef
               <tr key={c.id} className="border-b border-line">
                 <td className="py-2.5 px-3">
                   <p className="font-bold text-[13px]">{c.name || 'Biaya'}</p>
-                  <p className="text-[10.5px] text-ink-700 mt-0.5">Biaya periode</p>
                 </td>
                 <td className="py-2.5 px-3 text-right font-mono text-danger">-{formatRupiah(c.amount)}</td>
               </tr>
@@ -177,7 +179,7 @@ function RevenueShareSheetBase({ report, calc, company = {}, scale = 1, sheetRef
               </tr>
             ))}
             <tr className="border-b border-line">
-              <td className="py-2.5 px-3 font-bold text-[13px]">{company.name || 'MemoriBox'}</td>
+              <td className="py-2.5 px-3 font-bold text-[13px]">{company.name || 'MemoriBox.id'}</td>
               <td className="py-2.5 px-3 text-center font-mono">{pct(calc.ownerPercent)}</td>
               <td className="py-2.5 px-3 text-right font-mono font-bold">{formatRupiah(calc.ownerAmount)}</td>
             </tr>
@@ -200,21 +202,20 @@ function RevenueShareSheetBase({ report, calc, company = {}, scale = 1, sheetRef
         <div className="grid grid-cols-2 gap-12 mt-12 text-[11px]">
           <div>
             <Label>Dibuat oleh</Label>
-            <div className="h-16 border-b border-ink-900" />
-            <p className="font-bold mt-1.5">{company.name || 'MemoriBox'}</p>
+            <div className="h-20 border-b border-ink-900 relative">
+              {report.showStamp !== false && <StampMark shape={report.stampShape} />}
+            </div>
+            <p className="font-bold mt-1.5">{company.name || 'MemoriBox.id'}</p>
             <p className="text-ink-500">Tanggal: {formatDateIndo(report.issueDate)}</p>
           </div>
           <div>
             <Label>Diterima oleh</Label>
-            <div className="h-16 border-b border-ink-900" />
+            <div className="h-20 border-b border-ink-900" />
             <p className="font-bold mt-1.5">{firstPartner?.name || 'Mitra'}</p>
             <p className="text-ink-500">Tanggal: ____________</p>
           </div>
         </div>
 
-        <p className="text-[9px] text-ink-500 mt-10 pt-3 border-t border-line">
-          {report.number} · Laporan Bagi Hasil {isEvent && report.eventName ? `${report.eventName} · ` : ''}{periodText} · Dibuat otomatis oleh sistem Memoribox
-        </p>
       </div>
     </div>
   );

@@ -71,6 +71,8 @@ const emptyForm = (reports = []) => {
     trx: 0,
     costs: [],
     notes: '',
+    showStamp: true,
+    stampShape: 'oval',
     paidAt: '',
   };
 };
@@ -94,6 +96,8 @@ const reportToForm = (r) => ({
   trx: r.trx || 0,
   costs: r.costs || [],
   notes: r.notes || '',
+  showStamp: r.showStamp !== false,
+  stampShape: r.stampShape === 'round' ? 'round' : 'oval',
   paidAt: r.paidAt || '',
 });
 
@@ -118,6 +122,8 @@ const formToReport = (form) => ({
   trx: form.trx,
   costs: form.costs,
   notes: form.notes,
+  showStamp: form.showStamp,
+  stampShape: form.stampShape,
   paidAt: form.paidAt || '',
 });
 
@@ -614,12 +620,12 @@ export default function AdminRevenueShare() {
       </p>
       <p className="font-heading font-black text-3xl text-ink-900 mt-1 wrap-break-word">{formatRupiah(calc.partnerTotal)}</p>
       <p className="text-xs text-ink-700 mt-1">
-        Memoribox simpan <span className="font-bold">{formatRupiah(calc.ownerAmount)}</span>
+        MemoriBox.id simpan <span className="font-bold">{formatRupiah(calc.ownerAmount)}</span>
       </p>
       <dl className="mt-4 pt-3 border-t border-line space-y-1.5 text-xs">
         <div className="flex justify-between gap-3"><dt className="text-ink-500">Pemasukan {isEvent ? 'event' : 'booth'} ({form.trx} transaksi)</dt><dd className="font-semibold tabular-nums">{formatRupiah(calc.income)}</dd></div>
         {calc.fee > 0 && <div className="flex justify-between gap-3"><dt className="text-ink-500">Fee payment gateway</dt><dd className="font-semibold tabular-nums text-danger">-{formatRupiah(calc.fee)}</dd></div>}
-        {calc.costTotal > 0 && <div className="flex justify-between gap-3"><dt className="text-ink-500">Biaya periode</dt><dd className="font-semibold tabular-nums text-danger">-{formatRupiah(calc.costTotal)}</dd></div>}
+        {calc.costTotal > 0 && <div className="flex justify-between gap-3"><dt className="text-ink-500">Biaya</dt><dd className="font-semibold tabular-nums text-danger">-{formatRupiah(calc.costTotal)}</dd></div>}
         <div className="flex justify-between gap-3 pt-1.5 border-t border-line"><dt className="font-bold text-ink-900">{profit ? 'Keuntungan dibagi' : 'Omzet dibagi'}</dt><dd className="font-bold tabular-nums">{formatRupiah(calc.base)}</dd></div>
       </dl>
     </Section>
@@ -853,7 +859,7 @@ export default function AdminRevenueShare() {
                 Tambah mitra lain
               </Btn>
               <p className={`text-xs ${calc.overAllocated ? 'text-danger font-bold' : 'text-ink-500'}`}>
-                Total mitra {Number(calc.partnerPercent.toFixed(2))}% · Memoribox {Number(calc.ownerPercent.toFixed(2))}%
+                Total mitra {Number(calc.partnerPercent.toFixed(2))}% · MemoriBox.id {Number(calc.ownerPercent.toFixed(2))}%
                 {calc.overAllocated ? ' (melebihi 100%)' : ''}
               </p>
             </div>
@@ -932,7 +938,7 @@ export default function AdminRevenueShare() {
           </Block>
 
           {profit && (
-            <Block title="Biaya periode ini">
+            <Block title="Biaya">
               <div className="space-y-3">
                 {form.costs.map((c) => (
                   <div key={c.id} className="flex items-center gap-2">
@@ -981,6 +987,37 @@ export default function AdminRevenueShare() {
               </div>
             )}
             {dirty && form.id && <p className="text-xs text-ink-500">Klik Simpan agar perubahan status tercatat.</p>}
+          </Block>
+
+          <Block title="Stempel">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <span className="text-sm font-semibold text-ink-900 block">Cap stempel resmi MemoriBox.id</span>
+                <span className="text-xs text-ink-500">Tampil di atas tanda tangan &quot;Dibuat oleh&quot;.</span>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={form.showStamp}
+                aria-label="Tampilkan cap stempel"
+                onClick={() => patch({ showStamp: !form.showStamp })}
+                className="flex items-center gap-2 min-h-11 cursor-pointer shrink-0"
+              >
+                <span className={`relative w-10 h-6 rounded-full transition-colors ${form.showStamp ? 'bg-yellow-500' : 'bg-ink-300'}`}>
+                  <span className={`absolute top-1 left-1 w-4 h-4 bg-white rounded-full transition-transform ${form.showStamp ? 'translate-x-4' : ''}`} />
+                </span>
+                <span className={`text-xs font-bold ${form.showStamp ? 'text-success' : 'text-ink-500'}`}>{form.showStamp ? 'Aktif' : 'Nonaktif'}</span>
+              </button>
+            </div>
+            {form.showStamp && (
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs font-semibold text-ink-500">Model cap stempel</span>
+                <div className="flex items-center gap-1 bg-yellow-50 p-1 rounded-xl border border-line" role="radiogroup" aria-label="Model cap stempel">
+                  <SegButton active={form.stampShape === 'oval'} onClick={() => patch({ stampShape: 'oval' })}>Oval (Bisnis)</SegButton>
+                  <SegButton active={form.stampShape === 'round'} onClick={() => patch({ stampShape: 'round' })}>Bulat</SegButton>
+                </div>
+              </div>
+            )}
           </Block>
 
           <Block title="Catatan">
