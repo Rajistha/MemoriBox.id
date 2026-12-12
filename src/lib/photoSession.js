@@ -47,6 +47,10 @@ export const eventTotal = (event, customPrices = {}) => {
 export const voucherCount = (event) =>
   (Array.isArray(event?.sessions) ? event.sessions : []).filter((s) => !s.no_voucher).length;
 
+// Total lembar kertas cetak yang terpakai di sebuah acara (jumlah `prints` dari semua sesi).
+export const paperCount = (event) =>
+  (Array.isArray(event?.sessions) ? event.sessions : []).reduce((n, s) => n + (Number(s.prints) || 0), 0);
+
 // Mode voucher: jumlah voucher * nominal per voucher. Mode persen: persentase dari pemasukan sesi.
 export const eventSharing = (event, customPrices = {}) => {
   const p = pricingOf(event, customPrices);
